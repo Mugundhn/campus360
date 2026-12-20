@@ -66,7 +66,7 @@ const LoginPage = () => {
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
+        <div className="text-center animate-fade-in">
           <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-primary mx-auto mb-4"></div>
           <p className="text-gray-600">Loading...</p>
         </div>
@@ -75,17 +75,22 @@ const LoginPage = () => {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-      <div className="w-full max-w-md">
+    <div className="relative min-h-screen flex items-center justify-center overflow-hidden p-4 bg-gradient-to-br from-indigo-950 via-indigo-900 to-sky-900">
+      <div className="pointer-events-none absolute -top-24 -left-24 h-96 w-96 rounded-full bg-indigo-500/30 blur-3xl animate-float" />
+      <div className="pointer-events-none absolute -bottom-32 -right-16 h-[28rem] w-[28rem] rounded-full bg-sky-400/20 blur-3xl animate-float" style={{ animationDelay: '1.5s' }} />
+      <div className="pointer-events-none absolute top-1/3 right-1/4 h-48 w-48 rounded-full bg-violet-400/20 blur-3xl animate-float" style={{ animationDelay: '3s' }} />
+      <div className="relative w-full max-w-md animate-scale-in">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold">
-            <span className="text-primary">Scholar</span>
-            <span>Central</span>
+          <div className="mx-auto mb-4 h-14 w-14 rounded-2xl bg-gradient-to-br from-indigo-400 to-sky-400 flex items-center justify-center shadow-lg shadow-indigo-900/40">
+            <span className="text-white text-2xl font-bold">C</span>
+          </div>
+          <h1 className="text-3xl font-bold text-white tracking-tight">
+            Campus<span className="text-sky-300">360</span>
           </h1>
-          <p className="text-gray-500 mt-2">School Management System</p>
+          <p className="text-indigo-200/80 mt-2">School &amp; College Management Platform</p>
         </div>
         
-        <Card>
+        <Card className="bg-white/95 backdrop-blur border-white/20 shadow-2xl shadow-indigo-950/40">
           <CardHeader>
             <CardTitle>Welcome Back</CardTitle>
             <CardDescription>
@@ -123,7 +128,7 @@ const LoginPage = () => {
               
               <Button 
                 type="submit" 
-                className="w-full" 
+                className="w-full bg-gradient-to-r from-indigo-600 to-sky-500 hover:opacity-90 transition-opacity" 
                 disabled={isLoading}
               >
                 {isLoading ? (

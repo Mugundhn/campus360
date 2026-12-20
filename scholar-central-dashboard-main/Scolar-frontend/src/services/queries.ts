@@ -485,3 +485,14 @@ export const useStockMove = () => {
     onSuccess: () => invalidate(qc, 'inventory', 'stock-log', 'notifications'),
   });
 };
+
+// ------------------------------------------------------- dashboard helpers
+/** Attendance rows for the last N days (RLS limits parents/students to their own children). */
+export const useAttendanceRange = (days = 7) =>
+  useQuery({
+    queryKey: ['attendance-range', days],
+    queryFn: async () => {
+      const from = new Date(Date.now() - (days - 1) * 86400000).toISOString().split('T')[0];
+      return unwrap<{ date: string; status: string; studentId: number }[]>(await supabase.from('attendance').select('date,status,student_id').gte('date', from));
+    },
+  });

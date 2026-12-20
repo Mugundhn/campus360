@@ -13,7 +13,7 @@ const Navbar: React.FC<NavbarProps> = ({ title = "Campus360" }) => {
   const { user } = useAuth();
 
   return (
-    <div className="w-full bg-white shadow-soft py-2 px-4">
+    <div className="w-full sticky top-0 z-20 bg-white/80 backdrop-blur-md border-b border-slate-200/60 shadow-soft py-2.5 px-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <SidebarTrigger className="lg:hidden">
