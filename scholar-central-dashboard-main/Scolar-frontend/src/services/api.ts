@@ -126,12 +126,12 @@ const mapKeys = (o: any, fn: (k: string) => string): any =>
   : o && typeof o === 'object' && !(o instanceof Date)
     ? Object.fromEntries(Object.entries(o).map(([k, v]) => [fn(k), mapKeys(v, fn)]))
     : o;
-const fromDb = <T>(row: any): T => {
+export const fromDb = <T>(row: any): T => {
   const out = mapKeys(row, toCamel);
   if (out && 'classLabel' in out) { out.class = out.classLabel; delete out.classLabel; }
   return out as T;
 };
-const toDb = (data: any) => {
+export const toDb = (data: any) => {
   const d = { ...data };
   if ('class' in d) { d.classLabel = d.class; delete d.class; }
   // drop joined/relational and read-only fields

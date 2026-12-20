@@ -1,5 +1,7 @@
 
 import React from 'react';
+import LiveSummary from '@/components/dashboard/LiveSummary';
+import { useAuth } from '@/components/auth/AuthContext';
 import { SidebarProvider } from "@/components/ui/sidebar";
 import Navbar from '../../components/ui/Navbar';
 import TeacherSidebar from '../../components/teacher/TeacherSidebar';
@@ -10,6 +12,8 @@ import { useNavigate } from 'react-router-dom';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const TeacherDashboard = () => {
+  const { user: authUser } = useAuth();
+  const todayLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   const navigate = useNavigate();
   
   // Sample data
@@ -40,9 +44,11 @@ const TeacherDashboard = () => {
           <Navbar title="Teacher Dashboard" />
           <div className="p-4 md:p-6 bg-gray-50 flex-1 overflow-y-auto">
             <div className="mb-6">
-              <h1 className="text-2xl font-semibold text-gray-800">Welcome, Mrs. Johnson!</h1>
-              <p className="text-gray-500">Tuesday, May 15, 2025 | Mathematics Department</p>
+              <h1 className="text-2xl font-semibold text-gray-800">Welcome, {authUser?.name ?? "there"}!</h1>
+              <p className="text-gray-500">{todayLabel}</p>
             </div>
+
+            <LiveSummary role="Teacher" />
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
               <Card>

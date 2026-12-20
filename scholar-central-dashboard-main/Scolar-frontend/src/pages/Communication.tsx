@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { MessageSquare, Mail, Send, Search, Plus, User } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import NoticeManager from '@/components/notices/NoticeManager';
 
 const messagesData = [
   { id: "MSG001", from: "Robert Johnson (Parent)", to: "Sarah Williams (Teacher)", subject: "Regarding Homework Assignment", date: "Today, 10:30 AM", status: "Unread" },
@@ -19,12 +20,6 @@ const messagesData = [
   { id: "MSG005", from: "David Rodriguez (Teacher)", to: "Carlos Garcia (Parent)", subject: "Behavior Concern", date: "Jun 11, 2025", status: "Unread" },
 ];
 
-const announcementsData = [
-  { id: "ANN001", title: "School Closed - Teacher Training", creator: "John Doe (Admin)", date: "Jun 20, 2025", audience: "All Users" },
-  { id: "ANN002", title: "Annual Sports Day", creator: "Emily Thompson (Teacher)", date: "Jun 25, 2025", audience: "All Students, Parents" },
-  { id: "ANN003", title: "Parent-Teacher Meeting", creator: "John Doe (Admin)", date: "Jul 5, 2025", audience: "All Parents, Teachers" },
-  { id: "ANN004", title: "Final Exam Schedule", creator: "Lisa Kumar (Teacher)", date: "Jul 10, 2025", audience: "Grade 9-12 Students, Parents" },
-];
 
 const messageColumns = [
   { key: 'id', header: 'ID' },
@@ -35,13 +30,6 @@ const messageColumns = [
   { key: 'status', header: 'Status' },
 ];
 
-const announcementColumns = [
-  { key: 'id', header: 'ID' },
-  { key: 'title', header: 'Title' },
-  { key: 'creator', header: 'Created By' },
-  { key: 'date', header: 'Date' },
-  { key: 'audience', header: 'Audience' },
-];
 
 const contactsData = [
   { id: 1, name: "Sarah Williams", role: "Teacher", subject: "Physics" },
@@ -208,26 +196,7 @@ const Communication = () => {
               </TabsContent>
               
               <TabsContent value="announcements">
-                <div className="bg-white rounded-lg shadow-sm p-4">
-                  <div className="flex justify-between items-center mb-4">
-                    <div className="flex items-center gap-2 border rounded-md px-3 py-1.5">
-                      <Search size={16} className="text-gray-400" />
-                      <input
-                        type="text"
-                        placeholder="Search announcements..."
-                        className="bg-transparent border-none outline-none text-sm w-60"
-                      />
-                    </div>
-                    <div className="flex gap-2">
-                      <Button size="sm">
-                        <Plus size={16} className="mr-1" />
-                        New Announcement
-                      </Button>
-                    </div>
-                  </div>
-                  
-                  <DataTable columns={announcementColumns} data={announcementsData} />
-                </div>
+                <NoticeManager />
               </TabsContent>
             </Tabs>
           </div>

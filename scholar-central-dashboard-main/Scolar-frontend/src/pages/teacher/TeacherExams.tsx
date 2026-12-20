@@ -1,448 +1,142 @@
-
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { SidebarProvider } from "@/components/ui/sidebar";
 import Navbar from '../../components/ui/Navbar';
 import TeacherSidebar from '../../components/teacher/TeacherSidebar';
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
-import { Plus, FileText, Edit, Trash2, Search, Calendar, Users, BookOpen, Download } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Plus, Search, Pencil, Trash2 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/components/auth/AuthContext";
+import { useDeleteGrade, useGrades, useMyTeacher, useSaveGrade, useStudents, letterGrade } from "@/services/queries";
+
+const EXAM_TYPES = ['Unit Test', 'Mid Term', 'Final Term', 'Assignment', 'Project'];
+const today = () => new Date().toISOString().split('T')[0];
+const blank = () => ({ studentId: '', subject: '', marks: '', maxMarks: '100', examType: 'Unit Test', examDate: today(), remarks: '' });
 
 const TeacherExams = () => {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [filterClass, setFilterClass] = useState("all");
-  const [filterStatus, setFilterStatus] = useState("all");
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const { user } = useAuth();
+  const { data: teacher } = useMyTeacher(user?.id);
+  const { data: grades = [], isLoading, error } = useGrades();
+  const { data: students = [] } = useStudents();
+  const save = useSaveGrade();
+  const del = useDeleteGrade();
 
-  const form = useForm({
-    defaultValues: {
-      title: "",
-      description: "",
-      class: "",
-      date: "",
-      duration: "",
-      totalMarks: "",
-      subject: "Mathematics"
-    }
-  });
+  const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [form, setForm] = useState<any>(blank());
 
-  const exams = [
-    {
-      id: 1,
-      title: "Mid-term Mathematics Exam",
-      description: "Comprehensive exam covering algebra and geometry",
-      class: "Grade 10A",
-      subject: "Mathematics",
-      date: "2025-06-15",
-      time: "09:00 AM",
-      duration: "2 hours",
-      totalMarks: 100,
-      studentsAppeared: 30,
-      totalStudents: 32,
-      status: "Scheduled"
-    },
-    {
-      id: 2,
-      title: "Calculus Quiz",
-      description: "Quick assessment on differential calculus",
-      class: "Grade 11B",
-      subject: "Mathematics",
-      date: "2025-06-10",
-      time: "10:30 AM",
-      duration: "1 hour",
-      totalMarks: 50,
-      studentsAppeared: 28,
-      totalStudents: 30,
-      status: "Completed"
-    },
-    {
-      id: 3,
-      title: "Statistics Test",
-      description: "Test on probability and statistics concepts",
-      class: "Grade 12A",
-      subject: "Advanced Math",
-      date: "2025-06-05",
-      time: "11:00 AM",
-      duration: "1.5 hours",
-      totalMarks: 75,
-      studentsAppeared: 25,
-      totalStudents: 25,
-      status: "Graded"
-    }
-  ];
+  const rows = useMemo(() => grades.filter((g) =>
+    (typeFilter === 'all' || g.examType === typeFilter) &&
+    `${g.student?.name ?? ''} ${g.subject}`.toLowerCase().includes(search.toLowerCase())), [grades, search, typeFilter]);
 
-  const classes = [
-    { id: "10A", name: "Grade 10A", students: 32 },
-    { id: "10B", name: "Grade 10B", students: 31 },
-    { id: "11A", name: "Grade 11A", students: 29 },
-    { id: "11B", name: "Grade 11B", students: 30 },
-    { id: "9C", name: "Grade 9C", students: 28 },
-    { id: "12A", name: "Grade 12A", students: 25 }
-  ];
+  const avg = rows.length
+    ? rows.reduce((a, g) => a + (Number(g.marks) / Number(g.maxMarks)) * 100, 0) / rows.length : 0;
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Scheduled": return "bg-blue-100 text-blue-800";
-      case "Completed": return "bg-yellow-100 text-yellow-800";
-      case "Graded": return "bg-green-100 text-green-800";
-      case "Cancelled": return "bg-red-100 text-red-800";
-      default: return "bg-gray-100 text-gray-800";
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!teacher) { toast({ title: 'No teacher profile', description: 'Your account has no teacher record yet.', variant: 'destructive' }); return; }
+    if (Number(form.marks) > Number(form.maxMarks)) { toast({ title: 'Marks exceed maximum', variant: 'destructive' }); return; }
+    try {
+      await save.mutateAsync({
+        id: editing ?? undefined, studentId: Number(form.studentId), teacherId: teacher.id,
+        subject: form.subject, marks: Number(form.marks), maxMarks: Number(form.maxMarks),
+        examType: form.examType, examDate: form.examDate, remarks: form.remarks || null,
+      } as any);
+      toast({ title: editing ? 'Result updated' : 'Result saved' });
+      setOpen(false);
+    } catch (err: any) {
+      toast({ title: 'Could not save result', description: err.message, variant: 'destructive' });
     }
   };
 
-  const filteredExams = exams.filter(exam => {
-    const matchesSearch = exam.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         exam.class.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesClass = filterClass === "all" || exam.class.includes(filterClass);
-    const matchesStatus = filterStatus === "all" || exam.status === filterStatus;
-    return matchesSearch && matchesClass && matchesStatus;
-  });
-
-  const onSubmit = (data: any) => {
-    toast({
-      title: "Exam Created",
-      description: `"${data.title}" has been scheduled for ${data.class}`,
-    });
-    setIsCreateDialogOpen(false);
-    form.reset();
+  const remove = async (id: number) => {
+    if (!window.confirm('Delete this result?')) return;
+    try { await del.mutateAsync(id); toast({ title: 'Result deleted' }); }
+    catch (err: any) { toast({ title: 'Could not delete', description: err.message, variant: 'destructive' }); }
   };
 
-  const handleDeleteExam = (examId: number, title: string) => {
-    toast({
-      title: "Exam Deleted",
-      description: `"${title}" has been deleted.`,
-    });
-  };
-
-  const handleGradeExam = (examId: number, title: string) => {
-    toast({
-      title: "Grading Started",
-      description: `Starting to grade "${title}".`,
-    });
-  };
-
-  const handleExportResults = (examId: number, title: string) => {
-    toast({
-      title: "Results Exported",
-      description: `Results for "${title}" have been exported to CSV.`,
-    });
-  };
-
-  const totalExams = exams.length;
-  const scheduledExams = exams.filter(e => e.status === "Scheduled").length;
-  const completedExams = exams.filter(e => e.status === "Completed").length;
-  const gradedExams = exams.filter(e => e.status === "Graded").length;
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+    setForm((f: any) => ({ ...f, [k]: e.target.value }));
 
   return (
     <SidebarProvider>
       <div className="min-h-screen flex w-full">
         <TeacherSidebar />
         <div className="flex-1 flex flex-col">
-          <Navbar title="Exam Management" />
+          <Navbar title="Exams & Results" />
           <div className="p-4 md:p-6 bg-gray-50 flex-1 overflow-y-auto">
-            <div className="mb-6">
-              <h1 className="text-2xl font-semibold text-gray-800">Exam Management</h1>
-              <p className="text-gray-500">Create and manage exams for your classes</p>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-              <Card>
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                      <FileText className="h-5 w-5 text-blue-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-500">Total Exams</p>
-                      <p className="text-xl font-semibold">{totalExams}</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
-                      <Calendar className="h-5 w-5 text-orange-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-500">Scheduled</p>
-                      <p className="text-xl font-semibold text-orange-600">{scheduledExams}</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-yellow-100 rounded-lg flex items-center justify-center">
-                      <BookOpen className="h-5 w-5 text-yellow-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-500">Completed</p>
-                      <p className="text-xl font-semibold text-yellow-600">{completedExams}</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-              
-              <Card>
-                <CardContent className="p-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-                      <Users className="h-5 w-5 text-green-600" />
-                    </div>
-                    <div>
-                      <p className="text-sm text-gray-500">Graded</p>
-                      <p className="text-xl font-semibold text-green-600">{gradedExams}</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-              <div className="flex items-center gap-3">
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
-                  <Input 
-                    type="search"
-                    placeholder="Search exams..."
-                    className="pl-8 w-full md:w-[300px]"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                  />
-                </div>
-                <Select value={filterClass} onValueChange={setFilterClass}>
-                  <SelectTrigger className="w-[140px]">
-                    <SelectValue placeholder="Class" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Classes</SelectItem>
-                    {classes.map(cls => (
-                      <SelectItem key={cls.id} value={cls.id}>{cls.name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select value={filterStatus} onValueChange={setFilterStatus}>
-                  <SelectTrigger className="w-[140px]">
-                    <SelectValue placeholder="Status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Status</SelectItem>
-                    <SelectItem value="Scheduled">Scheduled</SelectItem>
-                    <SelectItem value="Completed">Completed</SelectItem>
-                    <SelectItem value="Graded">Graded</SelectItem>
-                  </SelectContent>
-                </Select>
+            <div className="flex justify-between items-center mb-6 flex-wrap gap-2">
+              <div>
+                <h1 className="text-2xl font-semibold text-gray-800">Exams &amp; Results</h1>
+                <p className="text-gray-500">Record and review student marks</p>
               </div>
-              
-              <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button className="gap-2">
-                    <Plus className="h-4 w-4" />
-                    Create Exam
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-2xl">
-                  <DialogHeader>
-                    <DialogTitle>Create New Exam</DialogTitle>
-                  </DialogHeader>
-                  <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                      <FormField
-                        control={form.control}
-                        name="title"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Exam Title</FormLabel>
-                            <FormControl>
-                              <Input placeholder="Enter exam title" {...field} />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <FormField
-                        control={form.control}
-                        name="description"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Description</FormLabel>
-                            <FormControl>
-                              <Textarea placeholder="Enter exam description" {...field} />
-                            </FormControl>
-                          </FormItem>
-                        )}
-                      />
-                      
-                      <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                          control={form.control}
-                          name="class"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Class</FormLabel>
-                              <Select onValueChange={field.onChange} value={field.value}>
-                                <FormControl>
-                                  <SelectTrigger>
-                                    <SelectValue placeholder="Select class" />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  {classes.map(cls => (
-                                    <SelectItem key={cls.id} value={cls.name}>{cls.name}</SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <FormField
-                          control={form.control}
-                          name="date"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Exam Date</FormLabel>
-                              <FormControl>
-                                <Input type="date" {...field} />
-                              </FormControl>
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                      
-                      <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                          control={form.control}
-                          name="duration"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Duration</FormLabel>
-                              <FormControl>
-                                <Input placeholder="e.g., 2 hours" {...field} />
-                              </FormControl>
-                            </FormItem>
-                          )}
-                        />
-                        
-                        <FormField
-                          control={form.control}
-                          name="totalMarks"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>Total Marks</FormLabel>
-                              <FormControl>
-                                <Input type="number" placeholder="Enter total marks" {...field} />
-                              </FormControl>
-                            </FormItem>
-                          )}
-                        />
-                      </div>
-                      
-                      <div className="flex justify-end gap-2">
-                        <Button type="button" variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
-                          Cancel
-                        </Button>
-                        <Button type="submit">Create Exam</Button>
-                      </div>
-                    </form>
-                  </Form>
-                </DialogContent>
-              </Dialog>
+              <Button onClick={() => { setEditing(null); setForm(blank()); setOpen(true); }}>
+                <Plus className="h-4 w-4 mr-1" />Add Result
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+              <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Results recorded</p><p className="text-2xl font-semibold">{rows.length}</p></CardContent></Card>
+              <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Average score</p><p className="text-2xl font-semibold">{avg.toFixed(1)}%</p></CardContent></Card>
+              <Card><CardContent className="p-4"><p className="text-sm text-gray-500">Students</p><p className="text-2xl font-semibold">{students.length}</p></CardContent></Card>
             </div>
 
             <Card>
-              <CardContent>
+              <CardContent className="p-4">
+                <div className="flex gap-3 mb-4 flex-wrap">
+                  <div className="relative">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-gray-500" />
+                    <Input className="pl-8 w-[250px]" placeholder="Search student or subject..." value={search} onChange={(e) => setSearch(e.target.value)} />
+                  </div>
+                  <select className="border rounded-md px-2 text-sm" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+                    <option value="all">All types</option>
+                    {EXAM_TYPES.map((t) => <option key={t}>{t}</option>)}
+                  </select>
+                </div>
+                {error && <p className="text-red-600 text-sm mb-2">Failed to load: {(error as Error).message}</p>}
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Title</TableHead>
-                        <TableHead>Class</TableHead>
-                        <TableHead>Date & Time</TableHead>
-                        <TableHead>Duration</TableHead>
-                        <TableHead>Marks</TableHead>
-                        <TableHead>Attendance</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Actions</TableHead>
+                        <TableHead>Student</TableHead><TableHead>Subject</TableHead><TableHead>Type</TableHead>
+                        <TableHead>Date</TableHead><TableHead>Marks</TableHead><TableHead>Grade</TableHead><TableHead />
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredExams.map((exam) => (
-                        <TableRow key={exam.id}>
-                          <TableCell className="font-medium">{exam.title}</TableCell>
-                          <TableCell>{exam.class}</TableCell>
-                          <TableCell>
-                            <div className="text-sm">
-                              <div>{exam.date}</div>
-                              <div className="text-gray-500">{exam.time}</div>
-                            </div>
-                          </TableCell>
-                          <TableCell>{exam.duration}</TableCell>
-                          <TableCell>{exam.totalMarks}</TableCell>
-                          <TableCell>
-                            <span className="font-medium">{exam.studentsAppeared}/{exam.totalStudents}</span>
-                            <div className="w-full bg-gray-200 rounded-full h-1 mt-1">
-                              <div 
-                                className="bg-blue-600 h-1 rounded-full" 
-                                style={{ width: `${(exam.studentsAppeared / exam.totalStudents) * 100}%` }}
-                              ></div>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge className={getStatusColor(exam.status)}>
-                              {exam.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex gap-2">
-                              <Button variant="outline" size="sm">
-                                <Edit className="h-4 w-4 mr-1" />
-                                Edit
-                              </Button>
-                              {exam.status === "Completed" && (
-                                <Button 
-                                  variant="outline" 
-                                  size="sm"
-                                  onClick={() => handleGradeExam(exam.id, exam.title)}
-                                >
-                                  Grade
-                                </Button>
-                              )}
-                              {exam.status === "Graded" && (
-                                <Button 
-                                  variant="outline" 
-                                  size="sm"
-                                  onClick={() => handleExportResults(exam.id, exam.title)}
-                                >
-                                  <Download className="h-4 w-4 mr-1" />
-                                  Export
-                                </Button>
-                              )}
-                              <Button 
-                                variant="outline" 
-                                size="sm"
-                                onClick={() => handleDeleteExam(exam.id, exam.title)}
-                              >
-                                <Trash2 className="h-4 w-4 mr-1" />
-                                Delete
-                              </Button>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                      {isLoading && <TableRow><TableCell colSpan={7} className="text-center text-gray-500">Loading…</TableCell></TableRow>}
+                      {!isLoading && !rows.length && <TableRow><TableCell colSpan={7} className="text-center text-gray-500">No results yet.</TableCell></TableRow>}
+                      {rows.map((g) => {
+                        const pct = (Number(g.marks) / Number(g.maxMarks)) * 100;
+                        return (
+                          <TableRow key={g.id}>
+                            <TableCell className="font-medium">{g.student?.name ?? '-'}</TableCell>
+                            <TableCell>{g.subject}</TableCell>
+                            <TableCell><Badge variant="outline">{g.examType}</Badge></TableCell>
+                            <TableCell>{g.examDate}</TableCell>
+                            <TableCell>{g.marks}/{g.maxMarks}</TableCell>
+                            <TableCell><Badge className="bg-blue-100 text-blue-800">{letterGrade(pct)}</Badge></TableCell>
+                            <TableCell>
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="icon" onClick={() => {
+                                  setEditing(g.id);
+                                  setForm({ studentId: String(g.studentId), subject: g.subject, marks: String(g.marks), maxMarks: String(g.maxMarks),
+                                    examType: g.examType, examDate: g.examDate, remarks: g.remarks ?? '' });
+                                  setOpen(true);
+                                }}><Pencil size={14} /></Button>
+                                <Button variant="ghost" size="icon" onClick={() => remove(g.id)}><Trash2 size={14} className="text-red-600" /></Button>
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </div>
@@ -451,6 +145,34 @@ const TeacherExams = () => {
           </div>
         </div>
       </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{editing ? 'Edit Result' : 'Add Result'}</DialogTitle></DialogHeader>
+          <form onSubmit={submit} className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="col-span-2"><Label>Student</Label>
+                <select required className="w-full border rounded-md px-2 py-2 text-sm" value={form.studentId} onChange={set('studentId')} disabled={!!editing}>
+                  <option value="">Select student…</option>
+                  {students.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.rollNumber})</option>)}
+                </select></div>
+              <div><Label>Subject</Label><Input required value={form.subject} onChange={set('subject')} /></div>
+              <div><Label>Exam type</Label>
+                <select className="w-full border rounded-md px-2 py-2 text-sm" value={form.examType} onChange={set('examType')}>
+                  {EXAM_TYPES.map((t) => <option key={t}>{t}</option>)}
+                </select></div>
+              <div><Label>Marks</Label><Input required type="number" min={0} step="0.01" value={form.marks} onChange={set('marks')} /></div>
+              <div><Label>Out of</Label><Input required type="number" min={1} step="0.01" value={form.maxMarks} onChange={set('maxMarks')} /></div>
+              <div><Label>Date</Label><Input required type="date" value={form.examDate} onChange={set('examDate')} /></div>
+              <div className="col-span-2"><Label>Remarks</Label><Textarea rows={2} value={form.remarks} onChange={set('remarks')} /></div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="submit" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save'}</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </SidebarProvider>
   );
 };

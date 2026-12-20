@@ -1,4 +1,5 @@
 
+import { useProfiles, useUpdateProfile, createAccount } from '@/services/queries';
 import React, { useState } from 'react';
 import { SidebarProvider } from "@/components/ui/sidebar";
 import Navbar from '../../components/ui/Navbar';
@@ -14,16 +15,13 @@ import { Users, UserPlus, Search, Filter } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 const UserManagement = () => {
-  const [users, setUsers] = useState([
-    { id: 1, name: "John Smith", email: "john.smith@campus360.edu", role: "Administrator", status: "Active" },
-    { id: 2, name: "Emily Johnson", email: "emily@campus360.edu", role: "Teacher", status: "Active" },
-    { id: 3, name: "Michael Brown", email: "michael@campus360.edu", role: "Student", status: "Active" },
-    { id: 4, name: "Sarah Wilson", email: "sarah@campus360.edu", role: "Parent", status: "Active" },
-    { id: 5, name: "Robert Davis", email: "robert@campus360.edu", role: "Teacher", status: "Inactive" },
-    { id: 6, name: "Jennifer Garcia", email: "jennifer@campus360.edu", role: "Student", status: "Active" },
-    { id: 7, name: "David Martinez", email: "david@campus360.edu", role: "Parent", status: "Active" },
-    { id: 8, name: "Lisa Taylor", email: "lisa@campus360.edu", role: "Teacher", status: "Active" },
-  ]);
+  const { data: profiles = [], isLoading: loadingUsers } = useProfiles();
+  const updateProfile = useUpdateProfile();
+  const roleLabel = (r: string) => (r === 'Admin' ? 'Administrator' : r);
+  const roleValue = (r: string) => (r === 'Administrator' ? 'Admin' : r);
+  const users = profiles.map(p => ({
+    id: p.id, name: p.name, email: p.email, role: roleLabel(p.role), status: p.isActive ? 'Active' : 'Inactive',
+  }));
   
   const [isAddUserOpen, setIsAddUserOpen] = useState(false);
   const [isEditUserOpen, setIsEditUserOpen] = useState(false);
@@ -32,51 +30,52 @@ const UserManagement = () => {
   const [roleFilter, setRoleFilter] = useState("all");
   const { toast } = useToast();
 
-  const handleAddUser = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleAddUser = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const newUser = {
-      id: users.length + 1,
-      name: formData.get('name') as string,
-      email: formData.get('email') as string,
-      role: formData.get('role') as string,
-      status: 'Active'
-    };
-    setUsers([...users, newUser]);
-    setIsAddUserOpen(false);
-    toast({
-      title: "User Added",
-      description: `${newUser.name} has been successfully added.`,
-    });
+    const name = formData.get('name') as string;
+    const email = formData.get('email') as string;
+    const password = formData.get('password') as string;
+    const role = roleValue(formData.get('role') as string);
+    try {
+      const id = await createAccount({ name, email, password });
+      if (role !== 'Student') await updateProfile.mutateAsync({ id, role: role as any });
+      setIsAddUserOpen(false);
+      toast({ title: "User Added", description: `${name} has been added. They may need to confirm their email before signing in.` });
+    } catch (err: any) {
+      toast({ title: "Could not add user", description: err.message, variant: "destructive" });
+    }
   };
 
-  const handleEditUser = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleEditUser = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const updatedUser = {
-      ...selectedUser,
-      name: formData.get('name') as string,
-      email: formData.get('email') as string,
-      role: formData.get('role') as string,
-    };
-    setUsers(users.map(user => user.id === selectedUser!.id ? updatedUser : user));
-    setIsEditUserOpen(false);
-    setSelectedUser(null);
-    toast({
-      title: "User Updated",
-      description: `${updatedUser.name} has been successfully updated.`,
-    });
+    const name = formData.get('name') as string;
+    try {
+      await updateProfile.mutateAsync({
+        id: selectedUser!.id, name, role: roleValue(formData.get('role') as string) as any,
+      });
+      setIsEditUserOpen(false);
+      setSelectedUser(null);
+      toast({ title: "User Updated", description: `${name} has been successfully updated.` });
+    } catch (err: any) {
+      toast({ title: "Could not update user", description: err.message, variant: "destructive" });
+    }
   };
 
-  const handleSuspendUser = (userId: number) => {
+  const handleSuspendUser = async (userId: string) => {
     const user = users.find(u => u.id === userId);
     if (!user) return;
-    const newStatus = user.status === 'Active' ? 'Inactive' : 'Active';
-    setUsers(users.map(u => u.id === userId ? { ...u, status: newStatus } : u));
-    toast({
-      title: `User ${newStatus === 'Active' ? 'Activated' : 'Suspended'}`,
-      description: `${user.name} has been ${newStatus === 'Active' ? 'activated' : 'suspended'}.`,
-    });
+    const activate = user.status !== 'Active';
+    try {
+      await updateProfile.mutateAsync({ id: userId, isActive: activate });
+      toast({
+        title: `User ${activate ? 'Activated' : 'Suspended'}`,
+        description: `${user.name} has been ${activate ? 'activated' : 'suspended'}.`,
+      });
+    } catch (err: any) {
+      toast({ title: "Could not change status", description: err.message, variant: "destructive" });
+    }
   };
 
   const filteredUsers = users.filter(user => {
@@ -117,6 +116,10 @@ const UserManagement = () => {
                     <div>
                       <Label htmlFor="email">Email</Label>
                       <Input id="email" name="email" type="email" required />
+                    </div>
+                    <div>
+                      <Label htmlFor="password">Temporary password</Label>
+                      <Input id="password" name="password" type="password" minLength={6} required />
                     </div>
                     <div>
                       <Label htmlFor="role">Role</Label>
@@ -240,7 +243,7 @@ const UserManagement = () => {
                     </div>
                     <div>
                       <Label htmlFor="edit-email">Email</Label>
-                      <Input id="edit-email" name="email" type="email" defaultValue={selectedUser.email} required />
+                      <Input id="edit-email" name="email" type="email" defaultValue={selectedUser.email} readOnly className="bg-gray-100" />
                     </div>
                     <div>
                       <Label htmlFor="edit-role">Role</Label>

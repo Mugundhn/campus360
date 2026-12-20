@@ -1,0 +1,300 @@
+// React-Query hooks over Supabase for the core school data.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createClient } from '@supabase/supabase-js';
+import { supabase } from './supabaseClient';
+import { fromDb, toDb, Student, Teacher, Class, Attendance, Grade, Notice, User } from './api';
+
+const unwrap = <T,>({ data, error }: { data: any; error: any }): T => {
+  if (error) throw new Error(error.message);
+  return fromDb<T>(data);
+};
+
+// ------------------------------------------------------------------ classes
+export const useClasses = () =>
+  useQuery({
+    queryKey: ['classes'],
+    queryFn: async () => unwrap<Class[]>(await supabase.from('classes').select('*').order('name')),
+  });
+
+// ----------------------------------------------------------------- students
+export type StudentRow = Student & { className: string };
+const mapStudent = (s: any): StudentRow => ({ ...s, className: s.classInfo?.name ?? s.class ?? '' });
+
+export const useStudents = () =>
+  useQuery({
+    queryKey: ['students'],
+    queryFn: async () => {
+      const rows = unwrap<any[]>(
+        await supabase.from('students').select('*, class_info:classes(id,name,grade,section)').order('roll_number'));
+      return rows.map(mapStudent);
+    },
+  });
+
+export const useClassStudents = (classId?: number) =>
+  useQuery({
+    queryKey: ['students', 'class', classId],
+    enabled: !!classId,
+    queryFn: async () =>
+      unwrap<Student[]>(await supabase.from('students').select('*').eq('class_id', classId!).order('roll_number')),
+  });
+
+/** The student record(s) the signed-in user may view: own record (Student) or children (Parent). */
+export const useMyStudents = () =>
+  useQuery({
+    queryKey: ['my-students'],
+    queryFn: async () => {
+      // RLS already limits rows to own record / linked children for these roles.
+      const rows = unwrap<any[]>(
+        await supabase.from('students').select('*, class_info:classes(id,name,grade,section)').order('name'));
+      return rows.map(mapStudent);
+    },
+  });
+
+const invalidate = (qc: ReturnType<typeof useQueryClient>, ...keys: string[]) =>
+  keys.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+
+export const useSaveStudent = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (s: Partial<Student> & { id?: number }) => {
+      const payload = toDb(s);
+      const q = s.id
+        ? supabase.from('students').update(payload).eq('id', s.id)
+        : supabase.from('students').insert(payload);
+      const { error } = await q;
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'students', 'counts'),
+  });
+};
+
+export const useDeleteStudent = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await supabase.from('students').delete().eq('id', id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'students', 'counts'),
+  });
+};
+
+// ----------------------------------------------------------------- teachers
+export const useTeachers = () =>
+  useQuery({
+    queryKey: ['teachers'],
+    queryFn: async () => unwrap<Teacher[]>(await supabase.from('teachers').select('*').order('employee_id')),
+  });
+
+export const useSaveTeacher = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (t: Partial<Teacher> & { id?: number }) => {
+      const payload = toDb(t);
+      const q = t.id
+        ? supabase.from('teachers').update(payload).eq('id', t.id)
+        : supabase.from('teachers').insert(payload);
+      const { error } = await q;
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'teachers', 'counts'),
+  });
+};
+
+export const useDeleteTeacher = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await supabase.from('teachers').delete().eq('id', id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'teachers', 'counts'),
+  });
+};
+
+/** The teachers row of the signed-in teacher (needed as grades.teacher_id). */
+export const useMyTeacher = (userId?: string) =>
+  useQuery({
+    queryKey: ['my-teacher', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('teachers').select('*').eq('user_id', userId!).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data ? fromDb<Teacher>(data) : null;
+    },
+  });
+
+// --------------------------------------------------------------- attendance
+export const useClassAttendance = (classId: number | undefined, date: string) =>
+  useQuery({
+    queryKey: ['attendance', classId, date],
+    enabled: !!classId,
+    queryFn: async () => {
+      const { data: kids, error } = await supabase.from('students').select('id').eq('class_id', classId!);
+      if (error) throw new Error(error.message);
+      const ids = (kids ?? []).map((k) => k.id);
+      if (!ids.length) return [] as Attendance[];
+      return unwrap<Attendance[]>(
+        await supabase.from('attendance').select('*').eq('date', date).in('student_id', ids));
+    },
+  });
+
+export const useSaveAttendance = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (rows: { studentId: number; date: string; status: Attendance['status']; markedBy: string }[]) => {
+      const { error } = await supabase
+        .from('attendance')
+        .upsert(rows.map((r) => toDb(r)), { onConflict: 'student_id,date' });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'attendance', 'attendance-summary', 'counts'),
+  });
+};
+
+/** Attendance rows for a date with student info (admin overview). */
+export const useAttendanceOn = (date: string) =>
+  useQuery({
+    queryKey: ['attendance-summary', date],
+    queryFn: async () =>
+      unwrap<any[]>(
+        await supabase.from('attendance')
+          .select('*, student:students(id,name,roll_number,class_label,section)')
+          .eq('date', date).order('student_id')),
+  });
+
+export const useStudentAttendance = (studentId?: number) =>
+  useQuery({
+    queryKey: ['attendance', 'student', studentId],
+    enabled: !!studentId,
+    queryFn: async () =>
+      unwrap<Attendance[]>(
+        await supabase.from('attendance').select('*').eq('student_id', studentId!).order('date', { ascending: false }).limit(60)),
+  });
+
+// ------------------------------------------------------------------- grades
+export type GradeRow = Grade & { student?: { name: string; rollNumber: string }; };
+
+export const useGrades = (studentId?: number) =>
+  useQuery({
+    queryKey: ['grades', studentId ?? 'all'],
+    queryFn: async () => {
+      let q = supabase.from('grades').select('*, student:students(name,roll_number)').order('exam_date', { ascending: false });
+      if (studentId) q = q.eq('student_id', studentId);
+      return unwrap<GradeRow[]>(await q);
+    },
+  });
+
+export const useSaveGrade = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (g: Partial<Grade> & { id?: number }) => {
+      const payload = toDb(g);
+      const q = g.id ? supabase.from('grades').update(payload).eq('id', g.id) : supabase.from('grades').insert(payload);
+      const { error } = await q;
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'grades', 'counts'),
+  });
+};
+
+export const useDeleteGrade = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await supabase.from('grades').delete().eq('id', id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'grades'),
+  });
+};
+
+/** Letter grade for a percentage. */
+export const letterGrade = (pct: number) =>
+  pct >= 90 ? 'A+' : pct >= 80 ? 'A' : pct >= 70 ? 'B+' : pct >= 60 ? 'B' : pct >= 50 ? 'C' : 'D';
+
+// ------------------------------------------------------------------ notices
+export const useNotices = () =>
+  useQuery({
+    queryKey: ['notices'],
+    queryFn: async () =>
+      unwrap<(Notice & { creator?: { name: string } })[]>(
+        await supabase.from('notices').select('*, creator:profiles(name)').order('created_at', { ascending: false })),
+  });
+
+export const useSaveNotice = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (n: Partial<Notice> & { id?: number }) => {
+      const payload = toDb(n);
+      if (n.isPublished && !n.publishedAt) payload.published_at = new Date().toISOString();
+      const q = n.id ? supabase.from('notices').update(payload).eq('id', n.id) : supabase.from('notices').insert(payload);
+      const { error } = await q;
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'notices', 'counts'),
+  });
+};
+
+export const useDeleteNotice = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await supabase.from('notices').delete().eq('id', id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'notices', 'counts'),
+  });
+};
+
+// ----------------------------------------------------------------- profiles
+export const useProfiles = () =>
+  useQuery({
+    queryKey: ['profiles'],
+    queryFn: async () => unwrap<User[]>(await supabase.from('profiles').select('*').order('created_at')),
+  });
+
+export const useUpdateProfile = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...patch }: { id: string } & Partial<User>) => {
+      const { error } = await supabase.from('profiles').update(toDb(patch)).eq('id', id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'profiles'),
+  });
+};
+
+// ------------------------------------------------------------------ counts
+export const useCounts = () =>
+  useQuery({
+    queryKey: ['counts'],
+    queryFn: async () => {
+      const head = (t: string, f?: (q: any) => any) => {
+        const q = supabase.from(t).select('*', { count: 'exact', head: true });
+        return (f ? f(q) : q).then((r: any) => r.count ?? 0);
+      };
+      const today = new Date().toISOString().split('T')[0];
+      const [students, teachers, classes, notices, presentToday, markedToday, profiles] = await Promise.all([
+        head('students'), head('teachers'), head('classes'),
+        head('notices', (q) => q.eq('is_published', true)),
+        head('attendance', (q) => q.eq('date', today).in('status', ['Present', 'Late', 'Half Day'])),
+        head('attendance', (q) => q.eq('date', today)),
+        head('profiles'),
+      ]);
+      return { students, teachers, classes, notices, presentToday, markedToday, profiles };
+    },
+  });
+
+/**
+ * Create a login for someone else without disturbing the admin's own session.
+ * Uses a throw-away client (no session persistence). The signup trigger creates the
+ * profile as 'Student'; the caller then promotes the role if needed.
+ */
+export const createAccount = async (u: { name: string; email: string; password: string }): Promise<string> => {
+  const tmp = createClient(import.meta.env.VITE_SUPABASE_URL as string, import.meta.env.VITE_SUPABASE_ANON_KEY as string,
+    { auth: { persistSession: false, autoRefreshToken: false, storageKey: 'campus360-admin-create' } });
+  const { data, error } = await tmp.auth.signUp({ email: u.email, password: u.password, options: { data: { name: u.name } } });
+  if (error || !data.user) throw new Error(error?.message ?? 'Sign-up failed');
+  return data.user.id;
+};

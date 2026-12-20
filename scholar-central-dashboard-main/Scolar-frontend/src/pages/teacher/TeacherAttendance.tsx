@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { SidebarProvider } from "@/components/ui/sidebar";
 import Navbar from '../../components/ui/Navbar';
 import TeacherSidebar from '../../components/teacher/TeacherSidebar';
@@ -10,49 +10,45 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Calendar, Check, X, Save, Search, Users } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/components/auth/AuthContext";
+import { useClasses, useClassStudents, useClassAttendance, useSaveAttendance } from "@/services/queries";
+
+type Status = 'present' | 'absent' | 'late';
+const toDbStatus = { present: 'Present', absent: 'Absent', late: 'Late' } as const;
+const fromDbStatus = (s: string): Status => (s === 'Absent' ? 'absent' : s === 'Present' ? 'present' : 'late');
 
 const TeacherAttendance = () => {
-  const [selectedClass, setSelectedClass] = useState("10A");
+  const { user } = useAuth();
+  const { data: dbClasses = [] } = useClasses();
+  const [selectedClass, setSelectedClass] = useState("");
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
   const [searchTerm, setSearchTerm] = useState("");
-  
-  const [attendance, setAttendance] = useState<Record<number, 'present' | 'absent' | 'late'>>({
-    1: 'present',
-    2: 'present', 
-    3: 'absent',
-    4: 'present',
-    5: 'late',
-    6: 'present',
-    7: 'present',
-    8: 'absent'
-  });
+  const [attendance, setAttendance] = useState<Record<number, Status>>({});
 
-  const classes = [
-    { id: "10A", name: "Grade 10A", subject: "Mathematics", students: 32 },
-    { id: "10B", name: "Grade 10B", subject: "Mathematics", students: 31 },
-    { id: "11A", name: "Grade 11A", subject: "Mathematics", students: 29 },
-    { id: "11B", name: "Grade 11B", subject: "Mathematics", students: 30 },
-    { id: "9C", name: "Grade 9C", subject: "Mathematics", students: 28 },
-    { id: "12A", name: "Grade 12A", subject: "Advanced Math", students: 25 }
-  ];
+  const classes = dbClasses.map(c => ({ id: String(c.id), name: c.name, subject: `Section ${c.section}` }));
+  const classId = selectedClass ? Number(selectedClass) : (dbClasses[0]?.id);
+  const activeClass = selectedClass || (dbClasses[0] ? String(dbClasses[0].id) : "");
 
-  const students = [
-    { id: 1, name: "Emma Wilson", rollNumber: "10A001", email: "emma.wilson@school.edu" },
-    { id: 2, name: "James Cooper", rollNumber: "10A002", email: "james.cooper@school.edu" },
-    { id: 3, name: "Sophia Martinez", rollNumber: "10A003", email: "sophia.martinez@school.edu" },
-    { id: 4, name: "Liam Johnson", rollNumber: "10A004", email: "liam.johnson@school.edu" },
-    { id: 5, name: "Olivia Brown", rollNumber: "10A005", email: "olivia.brown@school.edu" },
-    { id: 6, name: "Noah Davis", rollNumber: "10A006", email: "noah.davis@school.edu" },
-    { id: 7, name: "Ava Garcia", rollNumber: "10A007", email: "ava.garcia@school.edu" },
-    { id: 8, name: "Ethan Miller", rollNumber: "10A008", email: "ethan.miller@school.edu" }
-  ];
+  const { data: classStudents = [], isLoading: loadingStudents } = useClassStudents(classId);
+  const { data: saved = [] } = useClassAttendance(classId, selectedDate);
+  const saveMutation = useSaveAttendance();
+
+  const students = classStudents.map(st => ({ id: st.id, name: st.name, rollNumber: st.rollNumber, email: st.phone ?? '-' }));
+
+  // Load saved marks for the chosen class/date; unmarked students default to present.
+  useEffect(() => {
+    const next: Record<number, Status> = {};
+    classStudents.forEach(st => { next[st.id] = 'present'; });
+    saved.forEach(a => { next[a.studentId] = fromDbStatus(a.status); });
+    setAttendance(next);
+  }, [classStudents, saved, selectedDate]);
 
   const filteredStudents = students.filter(student =>
     student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     student.rollNumber.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const getAttendanceColor = (status: 'present' | 'absent' | 'late') => {
+  const getAttendanceColor = (status: Status) => {
     switch (status) {
       case 'present': return "bg-green-100 text-green-800";
       case 'absent': return "bg-red-100 text-red-800";
@@ -61,25 +57,28 @@ const TeacherAttendance = () => {
     }
   };
 
-  const markAttendance = (studentId: number, status: 'present' | 'absent' | 'late') => {
-    setAttendance(prev => ({
-      ...prev,
-      [studentId]: status
-    }));
+  const markAttendance = (studentId: number, status: Status) => {
+    setAttendance(prev => ({ ...prev, [studentId]: status }));
   };
 
-  const saveAttendance = () => {
-    const presentCount = Object.values(attendance).filter(status => status === 'present').length;
-    const absentCount = Object.values(attendance).filter(status => status === 'absent').length;
-    const lateCount = Object.values(attendance).filter(status => status === 'late').length;
-    
-    toast({
-      title: "Attendance Saved",
-      description: `Present: ${presentCount}, Absent: ${absentCount}, Late: ${lateCount}`,
-    });
+  const saveAttendance = async () => {
+    if (!user || !students.length) return;
+    try {
+      await saveMutation.mutateAsync(students.map(st => ({
+        studentId: st.id, date: selectedDate,
+        status: toDbStatus[attendance[st.id] ?? 'present'], markedBy: user.id,
+      })));
+      const vals = Object.values(attendance);
+      toast({
+        title: "Attendance Saved",
+        description: `Present: ${vals.filter(v => v === 'present').length}, Absent: ${vals.filter(v => v === 'absent').length}, Late: ${vals.filter(v => v === 'late').length}`,
+      });
+    } catch (err: any) {
+      toast({ title: "Could not save attendance", description: err.message, variant: "destructive" });
+    }
   };
 
-  const currentClass = classes.find(c => c.id === selectedClass);
+  const currentClass = classes.find(c => c.id === activeClass);
   const attendanceStats = {
     present: Object.values(attendance).filter(status => status === 'present').length,
     absent: Object.values(attendance).filter(status => status === 'absent').length,
@@ -159,7 +158,7 @@ const TeacherAttendance = () => {
 
             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
               <div className="flex items-center gap-3">
-                <Select value={selectedClass} onValueChange={setSelectedClass}>
+                <Select value={activeClass} onValueChange={setSelectedClass}>
                   <SelectTrigger className="w-[180px]">
                     <SelectValue placeholder="Select class" />
                   </SelectTrigger>
@@ -191,7 +190,7 @@ const TeacherAttendance = () => {
                 </div>
               </div>
               
-              <Button onClick={saveAttendance} className="gap-2">
+              <Button onClick={saveAttendance} disabled={saveMutation.isPending || !students.length} className="gap-2">
                 <Save className="h-4 w-4" />
                 Save Attendance
               </Button>
@@ -205,7 +204,7 @@ const TeacherAttendance = () => {
                   </span>
                   <span className="text-sm font-normal text-gray-500">
                     {selectedDate} | {attendanceStats.present}/{attendanceStats.total} Present 
-                    ({((attendanceStats.present / attendanceStats.total) * 100).toFixed(1)}%)
+                    ({attendanceStats.total ? ((attendanceStats.present / attendanceStats.total) * 100).toFixed(1) : '0.0'}%)
                   </span>
                 </CardTitle>
               </CardHeader>
@@ -216,12 +215,15 @@ const TeacherAttendance = () => {
                       <TableRow>
                         <TableHead>Roll No.</TableHead>
                         <TableHead>Student Name</TableHead>
-                        <TableHead>Email</TableHead>
+                        <TableHead>Contact</TableHead>
                         <TableHead>Status</TableHead>
                         <TableHead>Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
+                      {!loadingStudents && !filteredStudents.length && (
+                        <TableRow><TableCell colSpan={5} className="text-center text-gray-500">No students in this class.</TableCell></TableRow>
+                      )}
                       {filteredStudents.map((student) => (
                         <TableRow key={student.id}>
                           <TableCell className="font-medium">{student.rollNumber}</TableCell>

@@ -7,17 +7,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { User, Users, BookOpen, Calendar, CreditCard, Percent, School, FileText, ChartBar } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
+import { useCounts } from '@/services/queries';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
 
   // Sample data
+  const { data: counts } = useCounts();
+  const attToday = counts && counts.markedToday ? `${Math.round((counts.presentToday / counts.markedToday) * 100)}%` : 'Not marked';
   const studentStats = [
-    { title: "Total Students", value: 1285, growth: "+2.5%", icon: <Users size={20} className="text-blue-500" /> },
-    { title: "Total Teachers", value: 76, growth: "+1.2%", icon: <User size={20} className="text-green-500" /> },
-    { title: "Student Attendance", value: "92.5%", growth: "+0.8%", icon: <Percent size={20} className="text-orange-500" /> },
-    { title: "Teachers Attendance", value: "96.3%", growth: "+0.3%", icon: <Percent size={20} className="text-purple-500" /> }
+    { title: "Total Students", value: counts?.students ?? '…', growth: `${counts?.classes ?? 0} classes`, icon: <Users size={20} className="text-blue-500" /> },
+    { title: "Total Teachers", value: counts?.teachers ?? '…', growth: `${counts?.profiles ?? 0} user accounts`, icon: <User size={20} className="text-green-500" /> },
+    { title: "Student Attendance Today", value: counts ? attToday : '…', growth: `${counts?.markedToday ?? 0} marked`, icon: <Percent size={20} className="text-orange-500" /> },
+    { title: "Published Announcements", value: counts?.notices ?? '…', growth: "active", icon: <FileText size={20} className="text-purple-500" /> }
   ];
   
   const financialStats = [
@@ -59,7 +62,7 @@ const AdminDashboard = () => {
           <div className="p-4 md:p-6 bg-gray-50 flex-1 overflow-y-auto">
             <div className="mb-6">
               <h1 className="text-2xl font-semibold text-gray-800">Campus Overview</h1>
-              <p className="text-gray-500">Tuesday, May 15, 2025 | Academic Year 2024-2025</p>
+              <p className="text-gray-500">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} | Academic Year 2024-2025</p>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
@@ -72,11 +75,8 @@ const AdminDashboard = () => {
                   <CardContent>
                     <div className="text-2xl font-bold">{stat.value}</div>
                     <div className="flex items-center">
-                      <span className="text-xs text-green-500 inline-block">
+                      <span className="text-xs text-muted-foreground inline-block">
                         {stat.growth}
-                      </span>
-                      <span className="text-xs text-muted-foreground ml-1">
-                        vs. last month
                       </span>
                     </div>
                   </CardContent>

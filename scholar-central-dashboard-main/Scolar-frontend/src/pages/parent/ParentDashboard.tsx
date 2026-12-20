@@ -1,5 +1,7 @@
 
 import React from 'react';
+import LiveSummary from '@/components/dashboard/LiveSummary';
+import { useAuth } from '@/components/auth/AuthContext';
 import { SidebarProvider } from "@/components/ui/sidebar";
 import Navbar from '../../components/ui/Navbar';
 import ParentSidebar from '../../components/parent/ParentSidebar';
@@ -9,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 
 const ParentDashboard = () => {
+  const { user: authUser } = useAuth();
+  const todayLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   const navigate = useNavigate();
 
   // Sample data
@@ -70,9 +74,11 @@ const ParentDashboard = () => {
           <Navbar title="Parent Dashboard" />
           <div className="p-4 md:p-6 bg-gray-50 flex-1 overflow-y-auto">
             <div className="mb-6">
-              <h1 className="text-2xl font-semibold text-gray-800">Welcome, Mr. Smith!</h1>
-              <p className="text-gray-500">Tuesday, May 15, 2025</p>
+              <h1 className="text-2xl font-semibold text-gray-800">Welcome, {authUser?.name ?? "there"}!</h1>
+              <p className="text-gray-500">{todayLabel}</p>
             </div>
+
+            <LiveSummary role="Parent" />
             
             {children.map((child, index) => (
               <Card key={index} className="mb-6">
