@@ -684,3 +684,72 @@ export const useOverdueAlerts = () => {
     onSuccess: () => invalidate(qc, 'notifications'),
   });
 };
+
+// ------------------------------------------------------------------ hostel
+export interface Room { id: number; block: string; roomNo: string; floor: number; capacity: number; roomType: string; monthlyRent: number; status: 'Available' | 'Maintenance' }
+export interface Allocation {
+  id: number; roomId: number; studentId: number; fromDate: string; toDate: string | null;
+  room?: { block: string; roomNo: string; monthlyRent?: number; floor?: number; roomType?: string } | null; student?: { name: string; rollNumber: string } | null;
+}
+export interface HostelRequest {
+  id: number; studentId: number; category: string; description: string; status: 'Open' | 'In Progress' | 'Resolved';
+  response: string | null; createdAt: string; resolvedAt: string | null; student?: { name: string } | null;
+}
+
+export const useRooms = () =>
+  useQuery({ queryKey: ['rooms'], queryFn: async () => unwrap<Room[]>(await supabase.from('hostel_rooms').select('*').order('block').order('room_no')) });
+export const useSaveRoom = makeSave('hostel_rooms', ['rooms']);
+export const useDeleteRoom = makeRemove('hostel_rooms', ['rooms', 'allocations']);
+
+export const useAllocations = () =>
+  useQuery({
+    queryKey: ['allocations'],
+    queryFn: async () =>
+      unwrap<Allocation[]>(await supabase.from('hostel_allocations').select('*, room:hostel_rooms(block, room_no, monthly_rent, floor, room_type), student:students(name, roll_number)').order('from_date', { ascending: false })),
+  });
+export const useAllocate = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { roomId: number; studentId: number }) => {
+      const { error } = await supabase.from('hostel_allocations').insert({ room_id: v.roomId, student_id: v.studentId });
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, 'allocations', 'notifications'),
+  });
+};
+export const useVacate = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await supabase.from('hostel_allocations').update({ to_date: new Date().toISOString().split('T')[0] }).eq('id', id);
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, 'allocations', 'notifications'),
+  });
+};
+
+export const useHostelRequests = () =>
+  useQuery({
+    queryKey: ['hostel-requests'],
+    queryFn: async () => unwrap<HostelRequest[]>(await supabase.from('hostel_requests').select('*, student:students(name)').order('created_at', { ascending: false })),
+  });
+export const useRaiseRequest = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { studentId: number; category: string; description: string }) => {
+      const { error } = await supabase.from('hostel_requests').insert({ student_id: v.studentId, category: v.category, description: v.description });
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, 'hostel-requests', 'notifications'),
+  });
+};
+export const useUpdateRequest = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: number; status: string; response: string }) => {
+      const { error } = await supabase.from('hostel_requests').update({ status: v.status, response: v.response || null }).eq('id', v.id);
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, 'hostel-requests', 'notifications'),
+  });
+};

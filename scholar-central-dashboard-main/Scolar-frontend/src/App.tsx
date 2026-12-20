@@ -45,6 +45,7 @@ import StudentAssignments from './pages/student/StudentAssignments';
 import StudentEvents from './pages/student/StudentEvents';
 import StudentExams from './pages/student/StudentExams';
 import StudentHostel from './pages/student/StudentHostel';
+import ParentHostel from './pages/parent/ParentHostel';
 import StudentLibrary from './pages/student/StudentLibrary';
 import TeacherLibrary from './pages/teacher/TeacherLibrary';
 import ParentLibrary from './pages/parent/ParentLibrary';
@@ -144,6 +145,11 @@ const App = () => (
             <Route path="/parent/library" element={
               <ProtectedRoute requiredRoles={["Parent"]}>
                 <ParentLibrary />
+              </ProtectedRoute>
+            } />
+            <Route path="/parent/hostel" element={
+              <ProtectedRoute requiredRoles={["Parent"]}>
+                <ParentHostel />
               </ProtectedRoute>
             } />
             {/* Root route - redirects based on role */}
