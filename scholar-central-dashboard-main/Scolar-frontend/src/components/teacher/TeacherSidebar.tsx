@@ -19,7 +19,7 @@ import {
   CheckSquare,
   QrCode,
   LogOut,
-  Settings, CalendarOff, FlaskConical } from 'lucide-react';
+  Settings, CalendarOff, FlaskConical, Library } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth/AuthContext';
 
@@ -92,6 +92,11 @@ const TeacherSidebar = () => {
       title: "Labs & Inventory",
       icon: <FlaskConical size={20} />,
       path: "/teacher/labs"
+    },
+    {
+      title: "Library",
+      icon: <Library size={20} />,
+      path: "/teacher/library"
     }
   ];
 

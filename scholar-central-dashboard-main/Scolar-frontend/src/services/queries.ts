@@ -626,3 +626,61 @@ export const useGradeSubmission = () => {
 export type WorkState = 'Graded' | 'Submitted' | 'Overdue' | 'Pending';
 export const workState = (a: Assignment, s?: Submission): WorkState =>
   s?.gradedAt ? 'Graded' : s ? 'Submitted' : a.dueDate < new Date().toISOString().split('T')[0] ? 'Overdue' : 'Pending';
+
+// ----------------------------------------------------------------- library
+export interface Book { id: number; title: string; author: string; isbn: string | null; category: string; shelf: string | null; copiesTotal: number; copiesAvailable: number }
+export interface Loan {
+  id: number; bookId: number; borrowerId: string; issuedOn: string; dueDate: string; returnedOn: string | null; fine: number;
+  book?: { title: string; author: string } | null; borrower?: { name: string; role: string } | null;
+}
+const todayStr = () => new Date().toISOString().split('T')[0];
+export const overdueDays = (l: Loan) => {
+  const end = l.returnedOn ?? todayStr();
+  return Math.max(0, Math.round((Date.parse(end) - Date.parse(l.dueDate)) / 86400000));
+};
+export const loanFine = (l: Loan) => (l.returnedOn ? Number(l.fine) : overdueDays(l) * 1);
+export const loanState = (l: Loan): 'Returned' | 'Overdue' | 'On loan' => (l.returnedOn ? 'Returned' : l.dueDate < todayStr() ? 'Overdue' : 'On loan');
+
+export const useBooks = () =>
+  useQuery({ queryKey: ['books'], queryFn: async () => unwrap<Book[]>(await supabase.from('books').select('*').order('title')) });
+export const useSaveBook = makeSave('books', ['books']);
+export const useDeleteBook = makeRemove('books', ['books', 'loans']);
+
+export const useLoans = () =>
+  useQuery({
+    queryKey: ['loans'],
+    queryFn: async () =>
+      unwrap<Loan[]>(await supabase.from('book_loans').select('*, book:books(title, author), borrower:profiles!book_loans_borrower_id_fkey(name, role)').order('issued_on', { ascending: false })),
+  });
+
+export const useIssueBook = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { bookId: number; borrowerId: string; dueDate: string; issuedBy: string }) => {
+      const { error } = await supabase.from('book_loans').insert({ book_id: v.bookId, borrower_id: v.borrowerId, due_date: v.dueDate, issued_by: v.issuedBy });
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, 'books', 'loans', 'notifications'),
+  });
+};
+export const useReturnBook = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await supabase.from('book_loans').update({ returned_on: todayStr() }).eq('id', id);
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, 'books', 'loans'),
+  });
+};
+export const useOverdueAlerts = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc('send_overdue_book_alerts');
+      if (error) throw new Error(error.message);
+      return Number(data ?? 0);
+    },
+    onSuccess: () => invalidate(qc, 'notifications'),
+  });
+};
