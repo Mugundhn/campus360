@@ -572,3 +572,57 @@ export const useTimetable = () =>
   });
 export const useSaveSlot = makeSave('timetable_slots', ['timetable']);
 export const useDeleteSlot = makeRemove('timetable_slots', ['timetable']);
+
+// ------------------------------------------------------------- assignments
+export interface Assignment {
+  id: number; classId: number; teacherId: number; subject: string; title: string; description: string | null;
+  dueDate: string; maxMarks: number; classInfo?: { name: string } | null; teacher?: { name: string } | null;
+}
+export interface Submission {
+  id: number; assignmentId: number; studentId: number; answer: string | null; link: string | null; submittedAt: string;
+  marks: number | null; feedback: string | null; gradedAt: string | null; student?: { name: string; rollNumber: string } | null;
+}
+
+export const useAssignments = () =>
+  useQuery({
+    queryKey: ['assignments'],
+    queryFn: async () =>
+      unwrap<Assignment[]>(await supabase.from('assignments').select('*, class_info:classes(name), teacher:teachers(name)').order('due_date', { ascending: false })),
+  });
+export const useSaveAssignment = makeSave('assignments', ['assignments']);
+export const useDeleteAssignment = makeRemove('assignments', ['assignments', 'submissions']);
+
+export const useSubmissions = () =>
+  useQuery({
+    queryKey: ['submissions'],
+    queryFn: async () =>
+      unwrap<Submission[]>(await supabase.from('assignment_submissions').select('*, student:students(name, roll_number)').order('submitted_at', { ascending: false })),
+  });
+
+export const useSubmitWork = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { assignmentId: number; studentId: number; answer: string; link: string }) => {
+      const { error } = await supabase.from('assignment_submissions').upsert(
+        { assignment_id: v.assignmentId, student_id: v.studentId, answer: v.answer || null, link: v.link || null },
+        { onConflict: 'assignment_id,student_id' });
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, 'submissions'),
+  });
+};
+
+export const useGradeSubmission = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: number; marks: number; feedback: string }) => {
+      const { error } = await supabase.from('assignment_submissions').update({ marks: v.marks, feedback: v.feedback || null }).eq('id', v.id);
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, 'submissions', 'notifications'),
+  });
+};
+
+export type WorkState = 'Graded' | 'Submitted' | 'Overdue' | 'Pending';
+export const workState = (a: Assignment, s?: Submission): WorkState =>
+  s?.gradedAt ? 'Graded' : s ? 'Submitted' : a.dueDate < new Date().toISOString().split('T')[0] ? 'Overdue' : 'Pending';
