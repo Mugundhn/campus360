@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 /** Counts up to `value` with an ease-out curve; re-animates from the shown value when it changes. */
-const AnimatedNumber: React.FC<{ value: number; decimals?: number; suffix?: string; duration?: number; className?: string }> = ({
-  value, decimals = 0, suffix = '', duration = 900, className,
+const AnimatedNumber: React.FC<{ value: number; decimals?: number; suffix?: string; prefix?: string; duration?: number; className?: string }> = ({
+  value, decimals = 0, suffix = '', prefix = '', duration = 900, className,
 }) => {
   const [shown, setShown] = useState(0);
   const from = useRef(0);
@@ -19,7 +19,7 @@ const AnimatedNumber: React.FC<{ value: number; decimals?: number; suffix?: stri
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [value, duration]);
-  return <span className={className}>{shown.toFixed(decimals)}{suffix}</span>;
+  return <span className={className}>{prefix}{shown.toFixed(decimals)}{suffix}</span>;
 };
 
 export default AnimatedNumber;

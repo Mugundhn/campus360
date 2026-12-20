@@ -76,6 +76,8 @@ import TeacherLeave from './pages/teacher/TeacherLeave';
 import TeacherLabs from './pages/teacher/TeacherLabs';
 import StudentLeave from './pages/student/StudentLeave';
 import ParentLeave from './pages/parent/ParentLeave';
+import AdminTimetable from './pages/admin/AdminTimetable';
+import StudentFees from './pages/student/StudentFees';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 
 const queryClient = new QueryClient();
@@ -110,6 +112,26 @@ const App = () => (
             <Route path="/parent/leave" element={
               <ProtectedRoute requiredRoles={["Parent"]}>
                 <ParentLeave />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/timetable" element={
+              <ProtectedRoute requiredRoles={["Admin"]}>
+                <AdminTimetable />
+              </ProtectedRoute>
+            } />
+            <Route path="/timetable" element={
+              <ProtectedRoute requiredRoles={["Admin"]}>
+                <AdminTimetable />
+              </ProtectedRoute>
+            } />
+            <Route path="/fees" element={
+              <ProtectedRoute requiredRoles={["Admin"]}>
+                <FeeManagement />
+              </ProtectedRoute>
+            } />
+            <Route path="/student/fees" element={
+              <ProtectedRoute requiredRoles={["Student"]}>
+                <StudentFees />
               </ProtectedRoute>
             } />
             {/* Root route - redirects based on role */}

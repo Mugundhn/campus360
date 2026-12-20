@@ -12,10 +12,10 @@ const TONES = {
 
 export interface StatCardProps {
   label: string; value: number | null | undefined; icon: React.ReactNode; tone?: keyof typeof TONES;
-  suffix?: string; decimals?: number; hint?: string; spark?: (number | null)[]; index?: number; emptyText?: string; onClick?: () => void;
+  suffix?: string; prefix?: string; decimals?: number; hint?: string; spark?: (number | null)[]; index?: number; emptyText?: string; onClick?: () => void;
 }
 
-const StatCard: React.FC<StatCardProps> = ({ label, value, icon, tone = 'indigo', suffix, decimals, hint, spark, index = 0, emptyText = '—', onClick }) => {
+const StatCard: React.FC<StatCardProps> = ({ label, value, icon, tone = 'indigo', suffix, prefix, decimals, hint, spark, index = 0, emptyText = '—', onClick }) => {
   const [grad, color] = TONES[tone];
   const data = (spark ?? []).map((v, i) => ({ i, v: v ?? 0 }));
   const id = `sp-${label.replace(/\W/g, '')}`;
@@ -26,7 +26,7 @@ const StatCard: React.FC<StatCardProps> = ({ label, value, icon, tone = 'indigo'
         <div>
           <p className="text-sm text-slate-500">{label}</p>
           <p className="mt-1 text-3xl font-bold tracking-tight text-slate-900">
-            {value == null ? emptyText : <AnimatedNumber value={value} suffix={suffix} decimals={decimals} />}
+            {value == null ? emptyText : <AnimatedNumber value={value} suffix={suffix} prefix={prefix} decimals={decimals} />}
           </p>
           {hint && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
         </div>

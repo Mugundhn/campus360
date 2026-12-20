@@ -24,7 +24,7 @@ import {
   Server,
   LogOut,
   ChevronRight,
-  DollarSign, CalendarOff, FlaskConical } from 'lucide-react';
+  DollarSign, CalendarOff, FlaskConical, CalendarDays } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth/AuthContext';
 
@@ -107,6 +107,11 @@ const AdminSidebar = () => {
       title: "Labs & Inventory",
       icon: <FlaskConical size={20} />,
       path: "/lab-management"
+    },
+    {
+      title: "Timetable",
+      icon: <CalendarDays size={20} />,
+      path: "/admin/timetable"
     }
   ];
 

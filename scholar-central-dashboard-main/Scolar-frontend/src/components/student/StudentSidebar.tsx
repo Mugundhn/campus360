@@ -18,7 +18,7 @@ import {
   Library,
   QrCode,
   Bell,
-  LogOut, CalendarOff } from 'lucide-react';
+  LogOut, CalendarOff, Wallet } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth/AuthContext';
 
@@ -81,6 +81,11 @@ const StudentSidebar = () => {
       title: "Leave",
       icon: <CalendarOff size={20} />,
       path: "/student/leave"
+    },
+    {
+      title: "Fees",
+      icon: <Wallet size={20} />,
+      path: "/student/fees"
     }
   ];
 

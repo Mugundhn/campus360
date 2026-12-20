@@ -496,3 +496,79 @@ export const useAttendanceRange = (days = 7) =>
       return unwrap<{ date: string; status: string; studentId: number }[]>(await supabase.from('attendance').select('date,status,student_id').gte('date', from));
     },
   });
+
+// -------------------------------------------------------------------- fees
+export interface Invoice { id: number; studentId: number; title: string; amount: number; dueDate: string; createdAt: string; paid: number; balance: number }
+export interface Payment { id: number; invoiceId: number; amount: number; method: string; paidOn: string; receiptNo: string; note: string | null }
+export type InvoiceState = 'Paid' | 'Overdue' | 'Partial' | 'Due';
+export const invoiceState = (i: Invoice): InvoiceState =>
+  Number(i.balance) <= 0 ? 'Paid' : i.dueDate < new Date().toISOString().split('T')[0] ? 'Overdue' : Number(i.paid) > 0 ? 'Partial' : 'Due';
+
+export const useInvoices = () =>
+  useQuery({
+    queryKey: ['invoices'],
+    queryFn: async () =>
+      unwrap<Invoice[]>(await supabase.from('fee_invoice_status').select('*').order('due_date', { ascending: false })),
+  });
+
+export const usePayments = () =>
+  useQuery({
+    queryKey: ['payments'],
+    queryFn: async () => unwrap<Payment[]>(await supabase.from('fee_payments').select('*').order('created_at', { ascending: false })),
+  });
+
+export const useCreateInvoices = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { studentIds: number[]; title: string; amount: number; dueDate: string; createdBy: string }) => {
+      const rows = v.studentIds.map((id) => ({ student_id: id, title: v.title, amount: v.amount, due_date: v.dueDate, created_by: v.createdBy }));
+      const { error } = await supabase.from('fee_invoices').insert(rows);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'invoices', 'notifications'),
+  });
+};
+
+export const useRecordPayment = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { invoiceId: number; amount: number; method: string; paidOn: string; note?: string; recordedBy: string }) => {
+      const { error } = await supabase.from('fee_payments').insert({
+        invoice_id: v.invoiceId, amount: v.amount, method: v.method, paid_on: v.paidOn, note: v.note || null, recorded_by: v.recordedBy,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'invoices', 'payments', 'notifications'),
+  });
+};
+
+export const useDeleteInvoice = makeRemove('fee_invoices', ['invoices', 'payments']);
+
+export const useSendReminders = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.rpc('send_fee_reminders');
+      if (error) throw new Error(error.message);
+      return Number(data ?? 0);
+    },
+    onSuccess: () => invalidate(qc, 'notifications'),
+  });
+};
+
+// --------------------------------------------------------------- timetable
+export interface Slot {
+  id: number; classId: number; dayOfWeek: number; startTime: string; endTime: string; subject: string;
+  teacherId: number | null; room: string | null; classInfo?: { name: string } | null; teacher?: { name: string } | null;
+}
+
+export const useTimetable = () =>
+  useQuery({
+    queryKey: ['timetable'],
+    queryFn: async () =>
+      unwrap<Slot[]>(
+        await supabase.from('timetable_slots').select('*, class_info:classes(name), teacher:teachers(name)')
+          .order('day_of_week').order('start_time')),
+  });
+export const useSaveSlot = makeSave('timetable_slots', ['timetable']);
+export const useDeleteSlot = makeRemove('timetable_slots', ['timetable']);
