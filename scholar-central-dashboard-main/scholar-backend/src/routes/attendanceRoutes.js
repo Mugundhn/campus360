@@ -1,0 +1,1 @@
+const express = require('express'); const attendanceController = require('../controllers/attendanceController'); const { authenticateToken, isTeacher } = require('../middleware/auth'); const router = express.Router(); router.use(authenticateToken); router.post('/', isTeacher, attendanceController.markAttendance); module.exports = router;

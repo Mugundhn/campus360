@@ -1,0 +1,1 @@
+const express = require('express'); const gradeController = require('../controllers/gradeController'); const { authenticateToken, isTeacher } = require('../middleware/auth'); const router = express.Router(); router.use(authenticateToken); router.post('/', isTeacher, gradeController.assignGrade); module.exports = router;

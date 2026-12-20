@@ -1,0 +1,1 @@
+const express = require('express'); const noticeController = require('../controllers/noticeController'); const { authenticateToken, isTeacher } = require('../middleware/auth'); const router = express.Router(); router.use(authenticateToken); router.post('/', isTeacher, noticeController.createNotice); module.exports = router;
