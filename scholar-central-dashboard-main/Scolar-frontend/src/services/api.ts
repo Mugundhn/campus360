@@ -1,53 +1,4 @@
-import axios, { AxiosInstance, AxiosResponse } from 'axios';
-
-// API Configuration
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
-
-// Create axios instance
-const api: AxiosInstance = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 10000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
-});
-
-// Request interceptor to add auth token
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('authToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
-
-// Response interceptor for error handling
-api.interceptors.response.use(
-  (response: AxiosResponse) => response,
-  (error) => {
-    console.error('API Error:', error);
-    if (error.response) {
-      console.error('Response data:', error.response.data);
-      console.error('Response status:', error.response.status);
-    } else if (error.request) {
-      console.error('No response received:', error.request);
-    } else {
-      console.error('Error message:', error.message);
-    }
-    
-    if (error.response?.status === 401) {
-      // Unauthorized - clear token and redirect to login
-      localStorage.removeItem('authToken');
-      window.location.href = '/login';
-    }
-    return Promise.reject(error);
-  }
-);
+import { supabase } from './supabaseClient';
 
 // Types
 export interface LoginRequest {
@@ -63,7 +14,7 @@ export interface RegisterRequest {
 }
 
 export interface User {
-  id: number;
+  id: string;
   name: string;
   email: string;
   role: string;
@@ -75,7 +26,7 @@ export interface User {
 
 export interface Student {
   id: number;
-  userId: number;
+  userId: string;
   classId?: number;
   name: string;
   rollNumber: string;
@@ -93,7 +44,7 @@ export interface Student {
 
 export interface Teacher {
   id: number;
-  userId: number;
+  userId: string;
   name: string;
   employeeId: string;
   subject: string;
@@ -125,7 +76,7 @@ export interface Attendance {
   date: string;
   status: 'Present' | 'Absent' | 'Late' | 'Half Day';
   remarks?: string;
-  markedBy: number;
+  markedBy: string;
   markedAt: string;
   student?: Student;
 }
@@ -148,7 +99,7 @@ export interface Grade {
 
 export interface Notice {
   id: number;
-  createdBy: number;
+  createdBy: string;
   title: string;
   description: string;
   priority: 'Low' | 'Medium' | 'High' | 'Urgent';
@@ -156,7 +107,7 @@ export interface Notice {
   isPublished: boolean;
   publishedAt?: string;
   expiresAt?: string;
-  attachments?: string;
+  attachments?: string[];
   creator?: User;
 }
 
@@ -167,189 +118,132 @@ export interface ApiResponse<T> {
   data?: T;
 }
 
-// Authentication API
+// ---- helpers: Supabase (snake_case) <-> app models (camelCase) ----
+const toCamel = (k: string) => k.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+const toSnake = (k: string) => k.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+const mapKeys = (o: any, fn: (k: string) => string): any =>
+  Array.isArray(o) ? o.map((x) => mapKeys(x, fn))
+  : o && typeof o === 'object' && !(o instanceof Date)
+    ? Object.fromEntries(Object.entries(o).map(([k, v]) => [fn(k), mapKeys(v, fn)]))
+    : o;
+const fromDb = <T>(row: any): T => {
+  const out = mapKeys(row, toCamel);
+  if (out && 'classLabel' in out) { out.class = out.classLabel; delete out.classLabel; }
+  return out as T;
+};
+const toDb = (data: any) => {
+  const d = { ...data };
+  if ('class' in d) { d.classLabel = d.class; delete d.class; }
+  // drop joined/relational and read-only fields
+  for (const k of ['user', 'student', 'teacher', 'creator', 'students', 'classDetails', 'id', 'createdAt', 'updatedAt'])
+    delete d[k];
+  return mapKeys(d, toSnake);
+};
+
+async function run<T>(q: PromiseLike<{ data: any; error: any }>, message = 'OK'): Promise<ApiResponse<T>> {
+  const { data, error } = await q;
+  if (error) throw new Error(error.message);
+  return { success: true, message, data: data == null ? undefined : fromDb<T>(data) };
+}
+
+const crud = <T extends { id: number }>(table: string, select = '*') => ({
+  getAll: () => run<T[]>(supabase.from(table).select(select).order('id')),
+  getById: (id: number) => run<T>(supabase.from(table).select(select).eq('id', id).single()),
+  create: (data: any) => run<T>(supabase.from(table).insert(toDb(data)).select(select).single()),
+  update: (id: number, data: any) =>
+    run<T>(supabase.from(table).update(toDb(data)).eq('id', id).select(select).single()),
+  delete: async (id: number): Promise<ApiResponse<void>> => {
+    const { error } = await supabase.from(table).delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return { success: true, message: 'Deleted' };
+  },
+});
+
+const getProfileById = async (id: string): Promise<User> => {
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', id).single();
+  if (error) throw new Error(error.message);
+  return fromDb<User>(data);
+};
+
+// Authentication API (Supabase Auth)
 export const authAPI = {
-  login: async (credentials: LoginRequest): Promise<ApiResponse<{ user: User; token: string }>> => {
-    console.log('🌐 Making login API request to:', `${API_BASE_URL}/api/auth/login`);
-    console.log('📤 Request payload:', credentials);
-    const response = await api.post('/api/auth/login', credentials);
-    console.log('📥 Raw API response:', response);
-    return response.data;
+  login: async (c: LoginRequest): Promise<ApiResponse<{ user: User; token: string }>> => {
+    const { data, error } = await supabase.auth.signInWithPassword(c);
+    if (error || !data.session) return { success: false, message: error?.message ?? 'Login failed' };
+    const user = await getProfileById(data.user.id);
+    await supabase.from('profiles').update({ last_login: new Date().toISOString() }).eq('id', data.user.id);
+    return { success: true, message: 'OK', data: { user, token: data.session.access_token } };
   },
 
-  register: async (userData: RegisterRequest): Promise<ApiResponse<{ user: User; token: string }>> => {
-    const response = await api.post('/api/auth/register', userData);
-    return response.data;
+  // NOTE: the requested role is ignored by the DB trigger (new accounts are Students);
+  // an admin promotes users afterwards.
+  register: async (u: RegisterRequest): Promise<ApiResponse<{ user: User; token: string }>> => {
+    const { data, error } = await supabase.auth.signUp({
+      email: u.email, password: u.password, options: { data: { name: u.name } },
+    });
+    if (error || !data.user) return { success: false, message: error?.message ?? 'Registration failed' };
+    if (!data.session) return { success: false, message: 'Check your email to confirm your account' };
+    const user = await getProfileById(data.user.id);
+    return { success: true, message: 'OK', data: { user, token: data.session.access_token } };
   },
 
   getProfile: async (): Promise<ApiResponse<User>> => {
-    const response = await api.get('/api/auth/profile');
-    return response.data;
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) return { success: false, message: error?.message ?? 'Not signed in' };
+    return { success: true, message: 'OK', data: await getProfileById(data.user.id) };
   },
+
+  logout: async () => { await supabase.auth.signOut(); },
 };
 
-// Users API
+// Users API (profiles)
 export const usersAPI = {
-  getAll: async (): Promise<ApiResponse<User[]>> => {
-    const response = await api.get('/api/users');
-    return response.data;
-  },
-
-  getById: async (id: number): Promise<ApiResponse<User>> => {
-    const response = await api.get(`/api/users/${id}`);
-    return response.data;
-  },
-
-  update: async (id: number, data: Partial<User>): Promise<ApiResponse<User>> => {
-    const response = await api.put(`/api/users/${id}`, data);
-    return response.data;
-  },
-
-  delete: async (id: number): Promise<ApiResponse<void>> => {
-    const response = await api.delete(`/api/users/${id}`);
-    return response.data;
+  getAll: () => run<User[]>(supabase.from('profiles').select('*').order('created_at')),
+  getById: (id: string) => run<User>(supabase.from('profiles').select('*').eq('id', id).single()),
+  update: (id: string, data: Partial<User>) =>
+    run<User>(supabase.from('profiles').update(toDb(data)).eq('id', id).select('*').single()),
+  // Removes the profile row; deleting the auth account itself needs a server-side admin call.
+  delete: async (id: string): Promise<ApiResponse<void>> => {
+    const { error } = await supabase.from('profiles').delete().eq('id', id);
+    if (error) throw new Error(error.message);
+    return { success: true, message: 'Deleted' };
   },
 };
 
-// Students API
-export const studentsAPI = {
-  getAll: async (): Promise<ApiResponse<Student[]>> => {
-    const response = await api.get('/api/students');
-    return response.data;
-  },
+export const studentsAPI = crud<Student>('students');
+export const teachersAPI = crud<Teacher>('teachers');
+export const classesAPI = crud<Class>('classes');
 
-  getById: async (id: number): Promise<ApiResponse<Student>> => {
-    const response = await api.get(`/api/students/${id}`);
-    return response.data;
-  },
-
-  create: async (data: Omit<Student, 'id' | 'createdAt' | 'updatedAt'>): Promise<ApiResponse<Student>> => {
-    const response = await api.post('/api/students', data);
-    return response.data;
-  },
-
-  update: async (id: number, data: Partial<Student>): Promise<ApiResponse<Student>> => {
-    const response = await api.put(`/api/students/${id}`, data);
-    return response.data;
-  },
-
-  delete: async (id: number): Promise<ApiResponse<void>> => {
-    const response = await api.delete(`/api/students/${id}`);
-    return response.data;
-  },
-};
-
-// Teachers API
-export const teachersAPI = {
-  getAll: async (): Promise<ApiResponse<Teacher[]>> => {
-    const response = await api.get('/api/teachers');
-    return response.data;
-  },
-
-  getById: async (id: number): Promise<ApiResponse<Teacher>> => {
-    const response = await api.get(`/api/teachers/${id}`);
-    return response.data;
-  },
-
-  create: async (data: Omit<Teacher, 'id' | 'createdAt' | 'updatedAt'>): Promise<ApiResponse<Teacher>> => {
-    const response = await api.post('/api/teachers', data);
-    return response.data;
-  },
-
-  update: async (id: number, data: Partial<Teacher>): Promise<ApiResponse<Teacher>> => {
-    const response = await api.put(`/api/teachers/${id}`, data);
-    return response.data;
-  },
-
-  delete: async (id: number): Promise<ApiResponse<void>> => {
-    const response = await api.delete(`/api/teachers/${id}`);
-    return response.data;
-  },
-};
-
-// Classes API
-export const classesAPI = {
-  getAll: async (): Promise<ApiResponse<Class[]>> => {
-    const response = await api.get('/api/classes');
-    return response.data;
-  },
-
-  getById: async (id: number): Promise<ApiResponse<Class>> => {
-    const response = await api.get(`/api/classes/${id}`);
-    return response.data;
-  },
-
-  create: async (data: Omit<Class, 'id' | 'createdAt' | 'updatedAt'>): Promise<ApiResponse<Class>> => {
-    const response = await api.post('/api/classes', data);
-    return response.data;
-  },
-
-  update: async (id: number, data: Partial<Class>): Promise<ApiResponse<Class>> => {
-    const response = await api.put(`/api/classes/${id}`, data);
-    return response.data;
-  },
-
-  delete: async (id: number): Promise<ApiResponse<void>> => {
-    const response = await api.delete(`/api/classes/${id}`);
-    return response.data;
-  },
-};
-
-// Attendance API
 export const attendanceAPI = {
-  mark: async (data: Omit<Attendance, 'id' | 'createdAt' | 'updatedAt'>): Promise<ApiResponse<Attendance>> => {
-    const response = await api.post('/api/attendance', data);
-    return response.data;
-  },
-
-  getByStudent: async (studentId: number): Promise<ApiResponse<Attendance[]>> => {
-    const response = await api.get(`/api/attendance/student/${studentId}`);
-    return response.data;
-  },
-
-  getByClass: async (classId: number): Promise<ApiResponse<Attendance[]>> => {
-    const response = await api.get(`/api/attendance/class/${classId}`);
-    return response.data;
+  mark: (data: any) =>
+    run<Attendance>(supabase.from('attendance').upsert(toDb(data), { onConflict: 'student_id,date' }).select('*').single()),
+  getByStudent: (studentId: number) =>
+    run<Attendance[]>(supabase.from('attendance').select('*').eq('student_id', studentId).order('date', { ascending: false })),
+  getByClass: async (classId: number) => {
+    const { data: ids, error } = await supabase.from('students').select('id').eq('class_id', classId);
+    if (error) throw new Error(error.message);
+    return run<Attendance[]>(supabase.from('attendance').select('*').in('student_id', (ids ?? []).map((s) => s.id)));
   },
 };
 
-// Grades API
 export const gradesAPI = {
-  assign: async (data: Omit<Grade, 'id' | 'createdAt' | 'updatedAt'>): Promise<ApiResponse<Grade>> => {
-    const response = await api.post('/api/grades', data);
-    return response.data;
-  },
-
-  getByStudent: async (studentId: number): Promise<ApiResponse<Grade[]>> => {
-    const response = await api.get(`/api/grades/student/${studentId}`);
-    return response.data;
-  },
-
-  update: async (id: number, data: Partial<Grade>): Promise<ApiResponse<Grade>> => {
-    const response = await api.put(`/api/grades/${id}`, data);
-    return response.data;
-  },
+  assign: (data: any) => run<Grade>(supabase.from('grades').insert(toDb(data)).select('*').single()),
+  getByStudent: (studentId: number) =>
+    run<Grade[]>(supabase.from('grades').select('*').eq('student_id', studentId).order('exam_date', { ascending: false })),
+  update: (id: number, data: Partial<Grade>) =>
+    run<Grade>(supabase.from('grades').update(toDb(data)).eq('id', id).select('*').single()),
 };
 
-// Notices API
 export const noticesAPI = {
-  create: async (data: Omit<Notice, 'id' | 'createdAt' | 'updatedAt'>): Promise<ApiResponse<Notice>> => {
-    const response = await api.post('/api/notices', data);
-    return response.data;
-  },
-
-  getAll: async (): Promise<ApiResponse<Notice[]>> => {
-    const response = await api.get('/api/notices');
-    return response.data;
-  },
+  create: (data: any) => run<Notice>(supabase.from('notices').insert(toDb(data)).select('*').single()),
+  getAll: () => run<Notice[]>(supabase.from('notices').select('*').order('created_at', { ascending: false })),
 };
 
-// Health check
+// Health check: a trivial query proves the project is reachable
 export const healthAPI = {
   check: async (): Promise<ApiResponse<{ timestamp: string; version: string }>> => {
-    const response = await api.get('/health');
-    return response.data;
+    const { error } = await supabase.from('classes').select('id').limit(1);
+    if (error) throw new Error(error.message);
+    return { success: true, message: 'OK', data: { timestamp: new Date().toISOString(), version: 'supabase' } };
   },
 };
-
-export default api;

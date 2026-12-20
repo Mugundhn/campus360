@@ -199,6 +199,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    authAPI.logout();
     setUser(null);
     setIsAuthenticated(false);
     localStorage.removeItem('authToken');
