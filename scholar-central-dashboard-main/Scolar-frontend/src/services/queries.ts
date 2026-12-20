@@ -753,3 +753,62 @@ export const useUpdateRequest = () => {
     onSuccess: () => invalidate(qc, 'hostel-requests', 'notifications'),
   });
 };
+
+// --------------------------------------------------------------- transport
+export interface Vehicle { id: number; regNo: string; vehicleType: string; capacity: number; driverName: string | null; driverPhone: string | null; status: 'Active' | 'Maintenance' }
+export interface TRoute { id: number; name: string; vehicleId: number | null; monthlyFee: number; notes: string | null; vehicle?: Vehicle | null }
+export interface Stop { id: number; routeId: number; name: string; seq: number; pickupTime: string; dropTime: string | null }
+export interface TAssign {
+  id: number; studentId: number; routeId: number; stopId: number; fromDate: string; toDate: string | null;
+  student?: { name: string; rollNumber: string } | null; route?: { name: string; monthlyFee: number } | null; stop?: { name: string; pickupTime: string; dropTime: string | null } | null;
+}
+
+export const useVehicles = () =>
+  useQuery({ queryKey: ['vehicles'], queryFn: async () => unwrap<Vehicle[]>(await supabase.from('transport_vehicles').select('*').order('reg_no')) });
+export const useSaveVehicle = makeSave('transport_vehicles', ['vehicles', 'routes']);
+export const useDeleteVehicle = makeRemove('transport_vehicles', ['vehicles', 'routes']);
+
+export const useRoutes = () =>
+  useQuery({ queryKey: ['routes'], queryFn: async () => unwrap<TRoute[]>(await supabase.from('transport_routes').select('*, vehicle:transport_vehicles(*)').order('name')) });
+export const useSaveRoute = makeSave('transport_routes', ['routes']);
+export const useDeleteRoute = makeRemove('transport_routes', ['routes', 'stops', 'transport-assignments']);
+
+export const useStops = () =>
+  useQuery({ queryKey: ['stops'], queryFn: async () => unwrap<Stop[]>(await supabase.from('transport_stops').select('*').order('route_id').order('seq')) });
+export const useSaveStop = makeSave('transport_stops', ['stops']);
+export const useDeleteStop = makeRemove('transport_stops', ['stops', 'transport-assignments']);
+
+export const useTransportAssignments = () =>
+  useQuery({
+    queryKey: ['transport-assignments'],
+    queryFn: async () =>
+      unwrap<TAssign[]>(await supabase.from('transport_assignments').select('*, student:students(name, roll_number), route:transport_routes(name, monthly_fee), stop:transport_stops(name, pickup_time, drop_time)').order('from_date', { ascending: false })),
+  });
+export const useAssignTransport = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { studentId: number; routeId: number; stopId: number }) => {
+      const { error } = await supabase.from('transport_assignments').insert({ student_id: v.studentId, route_id: v.routeId, stop_id: v.stopId });
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, 'transport-assignments', 'notifications'),
+  });
+};
+export const useEndTransport = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await supabase.from('transport_assignments').update({ to_date: new Date().toISOString().split('T')[0] }).eq('id', id);
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, 'transport-assignments', 'notifications'),
+  });
+};
+export const useRouteAlert = () =>
+  useMutation({
+    mutationFn: async (v: { routeId: number; message: string }) => {
+      const { data, error } = await supabase.rpc('send_route_alert', { p_route: v.routeId, p_message: v.message });
+      if (error) throw new Error(error.message);
+      return Number(data ?? 0);
+    },
+  });
