@@ -298,3 +298,97 @@ export const createAccount = async (u: { name: string; email: string; password: 
   if (error || !data.user) throw new Error(error?.message ?? 'Sign-up failed');
   return data.user.id;
 };
+
+// ------------------------------------------------------------ notifications
+export interface AppNotification {
+  id: number; userId: string; type: 'Absence' | 'Marks' | 'Leave' | 'Notice' | 'General';
+  title: string; body: string | null; studentId: number | null; refDate: string | null; isRead: boolean; createdAt: string;
+}
+
+export const useNotifications = (limit = 50) =>
+  useQuery({
+    queryKey: ['notifications', limit],
+    refetchInterval: 30000,
+    queryFn: async () =>
+      unwrap<AppNotification[]>(
+        await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(limit)),
+  });
+
+export const useMarkNotificationsRead = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (ids?: number[]) => {
+      let q = supabase.from('notifications').update({ is_read: true });
+      q = ids ? q.in('id', ids) : q.eq('is_read', false);
+      const { error } = await q;
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'notifications'),
+  });
+};
+
+export const useDeleteNotification = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await supabase.from('notifications').delete().eq('id', id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'notifications'),
+  });
+};
+
+// -------------------------------------------------------------------- leave
+export interface LeaveRequest {
+  id: number; studentId: number; requestedBy: string; fromDate: string; toDate: string; reason: string;
+  status: 'Pending' | 'Approved' | 'Rejected'; reviewedBy: string | null; reviewedAt: string | null;
+  reviewNote: string | null; createdAt: string;
+  student?: { name: string; rollNumber: string; classLabel?: string | null } | null;
+}
+
+export const useLeaves = () =>
+  useQuery({
+    queryKey: ['leaves'],
+    queryFn: async () =>
+      unwrap<LeaveRequest[]>(
+        await supabase.from('leave_requests')
+          .select('*, student:students(name, roll_number, class_label)')
+          .order('created_at', { ascending: false })),
+  });
+
+export const useCreateLeave = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (l: { studentId: number; requestedBy: string; fromDate: string; toDate: string; reason: string }) => {
+      const { error } = await supabase.from('leave_requests').insert({
+        student_id: l.studentId, requested_by: l.requestedBy, from_date: l.fromDate, to_date: l.toDate, reason: l.reason,
+      });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'leaves', 'notifications'),
+  });
+};
+
+export const useReviewLeave = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: number; status: 'Approved' | 'Rejected'; reviewedBy: string; note?: string }) => {
+      const { error } = await supabase.from('leave_requests')
+        .update({ status: v.status, reviewed_by: v.reviewedBy, reviewed_at: new Date().toISOString(), review_note: v.note || null })
+        .eq('id', v.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'leaves', 'notifications'),
+  });
+};
+
+export const useCancelLeave = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await supabase.from('leave_requests').delete().eq('id', id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => invalidate(qc, 'leaves'),
+  });
+};

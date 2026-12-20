@@ -71,6 +71,10 @@ import LabManagement from './pages/LabManagement';
 import Index from './pages/Index';
 
 // Protected Route Component
+import AdminLeave from './pages/admin/AdminLeave';
+import TeacherLeave from './pages/teacher/TeacherLeave';
+import StudentLeave from './pages/student/StudentLeave';
+import ParentLeave from './pages/parent/ParentLeave';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 
 const queryClient = new QueryClient();
@@ -87,6 +91,26 @@ const App = () => (
             <Route path="/login" element={<LoginPage />} />
             <Route path="/unauthorized" element={<UnauthorizedPage />} />
             
+            <Route path="/admin/leave" element={
+              <ProtectedRoute requiredRoles={["Admin"]}>
+                <AdminLeave />
+              </ProtectedRoute>
+            } />
+            <Route path="/teacher/leave" element={
+              <ProtectedRoute requiredRoles={["Teacher"]}>
+                <TeacherLeave />
+              </ProtectedRoute>
+            } />
+            <Route path="/student/leave" element={
+              <ProtectedRoute requiredRoles={["Student"]}>
+                <StudentLeave />
+              </ProtectedRoute>
+            } />
+            <Route path="/parent/leave" element={
+              <ProtectedRoute requiredRoles={["Parent"]}>
+                <ParentLeave />
+              </ProtectedRoute>
+            } />
             {/* Root route - redirects based on role */}
             <Route path="/" element={<RoleBasedRouter />} />
             

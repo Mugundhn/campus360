@@ -1,6 +1,7 @@
 
 import React from 'react';
-import { Bell, User, Search } from 'lucide-react';
+import { User, Search } from 'lucide-react';
+import NotificationBell from '../notifications/NotificationBell';
 import { SidebarTrigger } from '../ui/sidebar';
 import { useAuth } from '../auth/AuthContext';
 
@@ -39,10 +40,7 @@ const Navbar: React.FC<NavbarProps> = ({ title = "Campus360" }) => {
         </div>
 
         <div className="flex items-center gap-4">
-          <button className="relative p-2 rounded-full hover:bg-gray-100">
-            <Bell size={20} className="text-gray-600" />
-            <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full"></span>
-          </button>
+          <NotificationBell />
           <div className="flex items-center gap-2">
             <div className="h-9 w-9 rounded-full bg-primary-100 flex items-center justify-center">
               <User size={20} className="text-primary-600" />

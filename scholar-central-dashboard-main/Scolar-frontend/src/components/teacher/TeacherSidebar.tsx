@@ -19,8 +19,7 @@ import {
   CheckSquare,
   QrCode,
   LogOut,
-  Settings
-} from 'lucide-react';
+  Settings, CalendarOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth/AuthContext';
 
@@ -83,6 +82,11 @@ const TeacherSidebar = () => {
       title: "Settings",
       icon: <Settings size={20} />,
       path: "/teacher/settings"
+    },
+    {
+      title: "Leave",
+      icon: <CalendarOff size={20} />,
+      path: "/teacher/leave"
     }
   ];
 

@@ -17,8 +17,7 @@ import {
   Bell,
   Clock,
   FileText,
-  LogOut
-} from 'lucide-react';
+  LogOut, CalendarOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth/AuthContext';
 
@@ -71,6 +70,11 @@ const ParentSidebar = () => {
       title: "Notifications",
       icon: <Bell size={20} />,
       path: "/parent/notifications"
+    },
+    {
+      title: "Leave",
+      icon: <CalendarOff size={20} />,
+      path: "/parent/leave"
     }
   ];
 

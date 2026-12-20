@@ -24,8 +24,7 @@ import {
   Server,
   LogOut,
   ChevronRight,
-  DollarSign
-} from 'lucide-react';
+  DollarSign, CalendarOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth/AuthContext';
 
@@ -98,6 +97,11 @@ const AdminSidebar = () => {
       title: "Settings",
       icon: <Settings size={20} />,
       path: "/admin/settings"
+    },
+    {
+      title: "Leave",
+      icon: <CalendarOff size={20} />,
+      path: "/admin/leave"
     }
   ];
 
