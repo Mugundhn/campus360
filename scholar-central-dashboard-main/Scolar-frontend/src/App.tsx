@@ -73,6 +73,7 @@ import Index from './pages/Index';
 // Protected Route Component
 import AdminLeave from './pages/admin/AdminLeave';
 import TeacherLeave from './pages/teacher/TeacherLeave';
+import TeacherLabs from './pages/teacher/TeacherLabs';
 import StudentLeave from './pages/student/StudentLeave';
 import ParentLeave from './pages/parent/ParentLeave';
 import ProtectedRoute from './components/auth/ProtectedRoute';
@@ -337,7 +338,16 @@ const App = () => (
             <Route path="/teachers" element={<Teachers />} />
             <Route path="/attendance" element={<Attendance />} />
             <Route path="/communication" element={<Communication />} />
-            <Route path="/lab-management" element={<LabManagement />} />
+            <Route path="/lab-management" element={
+              <ProtectedRoute requiredRoles={["Admin"]}>
+                <LabManagement />
+              </ProtectedRoute>
+            } />
+            <Route path="/teacher/labs" element={
+              <ProtectedRoute requiredRoles={["Teacher"]}>
+                <TeacherLabs />
+              </ProtectedRoute>
+            } />
             <Route path="/index" element={<Index />} />
           </Routes>
         </BrowserRouter>

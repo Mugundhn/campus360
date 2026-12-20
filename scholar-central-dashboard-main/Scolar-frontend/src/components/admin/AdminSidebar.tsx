@@ -24,7 +24,7 @@ import {
   Server,
   LogOut,
   ChevronRight,
-  DollarSign, CalendarOff } from 'lucide-react';
+  DollarSign, CalendarOff, FlaskConical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth/AuthContext';
 
@@ -102,6 +102,11 @@ const AdminSidebar = () => {
       title: "Leave",
       icon: <CalendarOff size={20} />,
       path: "/admin/leave"
+    },
+    {
+      title: "Labs & Inventory",
+      icon: <FlaskConical size={20} />,
+      path: "/lab-management"
     }
   ];
 

@@ -392,3 +392,96 @@ export const useCancelLeave = () => {
     onSuccess: () => invalidate(qc, 'leaves'),
   });
 };
+
+// ------------------------------------------------------- labs and inventory
+export interface Lab { id: number; name: string; room: string | null; capacity: number; status: 'Available' | 'Maintenance'; inChargeId: number | null; notes: string | null }
+export interface LabBooking {
+  id: number; labId: number; bookedBy: string; classId: number | null; purpose: string; bookingDate: string;
+  startTime: string; endTime: string; status: 'Scheduled' | 'Cancelled' | 'Completed';
+  lab?: { name: string } | null; booker?: { name: string } | null; classInfo?: { name: string } | null;
+}
+export interface InventoryItem {
+  id: number; labId: number | null; name: string; category: string; sku: string | null; unit: string; quantity: number;
+  minQuantity: number; condition: 'Good' | 'Needs Repair' | 'Retired'; lastMaintenance: string | null; notes: string | null;
+  lab?: { name: string } | null;
+}
+export interface StockTxn {
+  id: number; itemId: number; type: 'Restock' | 'Issue' | 'Return' | 'Damaged' | 'Adjust'; quantity: number;
+  issuedTo: string | null; note: string | null; createdAt: string;
+  item?: { name: string; unit: string } | null; user?: { name: string } | null;
+}
+
+const friendly = (m: string) =>
+  /exclusion|overlap|conflicting/i.test(m) ? 'That lab is already booked for an overlapping time.' : m;
+
+const makeSave = (table: string, key: string[]) => () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: any) => {
+      const payload = toDb(v);
+      const q = v.id ? supabase.from(table).update(payload).eq('id', v.id) : supabase.from(table).insert(payload);
+      const { error } = await q;
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, ...key),
+  });
+};
+const makeRemove = (table: string, key: string[]) => () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => {
+      const { error } = await supabase.from(table).delete().eq('id', id);
+      if (error) throw new Error(friendly(error.message));
+    },
+    onSuccess: () => invalidate(qc, ...key),
+  });
+};
+
+export const useLabs = () =>
+  useQuery({ queryKey: ['labs'], queryFn: async () => unwrap<Lab[]>(await supabase.from('labs').select('*').order('name')) });
+export const useSaveLab = makeSave('labs', ['labs']);
+export const useDeleteLab = makeRemove('labs', ['labs', 'bookings', 'inventory']);
+
+export const useBookings = () =>
+  useQuery({
+    queryKey: ['bookings'],
+    queryFn: async () =>
+      unwrap<LabBooking[]>(
+        await supabase.from('lab_bookings')
+          .select('*, lab:labs(name), booker:profiles!lab_bookings_booked_by_fkey(name), class_info:classes(name)')
+          .order('booking_date', { ascending: false }).order('start_time')),
+  });
+export const useSaveBooking = makeSave('lab_bookings', ['bookings']);
+export const useDeleteBooking = makeRemove('lab_bookings', ['bookings']);
+
+export const useInventory = () =>
+  useQuery({
+    queryKey: ['inventory'],
+    queryFn: async () =>
+      unwrap<InventoryItem[]>(await supabase.from('inventory_items').select('*, lab:labs(name)').order('name')),
+  });
+export const useSaveItem = makeSave('inventory_items', ['inventory']);
+export const useDeleteItem = makeRemove('inventory_items', ['inventory', 'stock-log']);
+
+export const useStockLog = () =>
+  useQuery({
+    queryKey: ['stock-log'],
+    queryFn: async () =>
+      unwrap<StockTxn[]>(
+        await supabase.from('inventory_transactions')
+          .select('*, item:inventory_items(name, unit), user:profiles!inventory_transactions_by_user_fkey(name)')
+          .order('created_at', { ascending: false }).limit(100)),
+  });
+
+export const useStockMove = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (m: { itemId: number; type: StockTxn['type']; quantity: number; issuedTo?: string; note?: string; byUser: string }) => {
+      const { error } = await supabase.from('inventory_transactions').insert({
+        item_id: m.itemId, type: m.type, quantity: m.quantity, issued_to: m.issuedTo || null, note: m.note || null, by_user: m.byUser,
+      });
+      if (error) throw new Error(error.message.replace(/^.*Insufficient/, 'Insufficient'));
+    },
+    onSuccess: () => invalidate(qc, 'inventory', 'stock-log', 'notifications'),
+  });
+};
