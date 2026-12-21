@@ -18,7 +18,7 @@ import {
   Library,
   QrCode,
   Bell,
-  LogOut, CalendarOff, Wallet } from 'lucide-react';
+  LogOut, CalendarOff, Wallet, CreditCard , Coins , Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth/AuthContext';
 
@@ -56,6 +56,21 @@ const StudentSidebar = () => {
       title: "Hostel",
       icon: <Bed size={20} />,
       path: "/student/hostel"
+    },
+    {
+      title: "Wallet",
+      icon: <Coins size={20} />,
+      path: "/student/wallet"
+    },
+    {
+      title: "Merchants",
+      icon: <Store size={20} />,
+      path: "/student/merchants"
+    },
+    {
+      title: "Smart Card",
+      icon: <CreditCard size={20} />,
+      path: "/student/card"
     },
     {
       title: "Transport",

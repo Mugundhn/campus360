@@ -9,6 +9,7 @@ import { useAuth } from '@/components/auth/AuthContext';
 import { useAttendanceRange, useBookings, useCounts, useGrades, useInventory, useLeaves, useNotices, useStudents } from '@/services/queries';
 import StatCard from '@/components/dashboard/AnimatedStatCard';
 import Panel, { Empty } from '@/components/dashboard/Panel';
+import CampusLive from '@/components/dashboard/CampusLive';
 import { Bars, Donut, Legend, TrendArea } from '@/components/dashboard/charts';
 import { attendanceTrend, gradeDistribution, greeting } from '@/lib/stats';
 
@@ -65,6 +66,8 @@ const AdminDashboard = () => {
               <StatCard index={2} label="Attendance today" value={todayPct} suffix="%" icon={<CalendarCheck size={22} />} tone="emerald" emptyText="Not marked" hint={`${counts?.markedToday ?? 0} marked`} spark={trend.map((t) => t.pct)} onClick={() => nav('/attendance')} />
               <StatCard index={3} label="Pending leave" value={pending.length} icon={<CalendarOff size={22} />} tone={pending.length ? 'amber' : 'emerald'} hint={pending.length ? 'Waiting for review' : 'All caught up'} onClick={() => nav('/admin/leave')} />
             </div>
+
+            <CampusLive />
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
               <Panel className="lg:col-span-2" index={0} title="Attendance — last 7 days" subtitle="Share of students present each day">

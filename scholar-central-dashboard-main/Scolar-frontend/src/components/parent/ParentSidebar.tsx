@@ -17,7 +17,7 @@ import {
   Bell,
   Clock,
   FileText,
-  LogOut, CalendarOff, Library, BedDouble } from 'lucide-react';
+  LogOut, CalendarOff, Library, BedDouble , Coins , Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth/AuthContext';
 
@@ -55,6 +55,21 @@ const ParentSidebar = () => {
       title: "Fees",
       icon: <CreditCard size={20} />,
       path: "/parent/fees"
+    },
+    {
+      title: "Wallet",
+      icon: <Coins size={20} />,
+      path: "/parent/wallet"
+    },
+    {
+      title: "Merchants",
+      icon: <Store size={20} />,
+      path: "/parent/merchants"
+    },
+    {
+      title: "Smart Card",
+      icon: <CreditCard size={20} />,
+      path: "/parent/card"
     },
     {
       title: "Transport",

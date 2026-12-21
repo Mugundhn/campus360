@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Bell, CalendarOff, GraduationCap, Megaphone, TriangleAlert } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useMarkNotificationsRead, useNotifications, AppNotification } from '@/services/queries';
@@ -21,6 +21,15 @@ const NotificationBell: React.FC = () => {
   const { data = [] } = useNotifications(15);
   const mark = useMarkNotificationsRead();
   const unread = data.filter((n) => !n.isRead);
+  // Desktop notification for each alert that arrives while the app is open (after the user has allowed it).
+  const seen = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    if (seen.current === null) { seen.current = new Set(data.map((n) => n.id)); return; }
+    const fresh = data.filter((n) => !seen.current!.has(n.id) && !n.isRead);
+    data.forEach((n) => seen.current!.add(n.id));
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') fresh.slice(0, 3).forEach((n) => new Notification(n.title, { body: n.body ?? undefined, tag: `campus360-${n.id}` }));
+  }, [data]);
+  const canAsk = typeof Notification !== 'undefined' && Notification.permission === 'default';
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -36,6 +45,7 @@ const NotificationBell: React.FC = () => {
       <PopoverContent align="end" className="w-96 p-0">
         <div className="flex items-center justify-between px-4 py-3 border-b">
           <p className="font-semibold text-sm">Alerts</p>
+          {canAsk && <button className="text-xs text-blue-600 hover:underline mr-3" onClick={() => Notification.requestPermission()}>Enable desktop alerts</button>}
           {unread.length > 0 && (
             <button className="text-xs text-blue-600 hover:underline" onClick={() => mark.mutate(undefined)}>Mark all read</button>
           )}

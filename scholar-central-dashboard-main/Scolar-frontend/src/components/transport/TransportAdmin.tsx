@@ -15,6 +15,7 @@ import {
 } from '@/services/queries';
 import { money } from '@/lib/format';
 import StatCard from '@/components/dashboard/AnimatedStatCard';
+import LiveFleet from './LiveFleet';
 
 const sel = 'w-full border rounded-md px-2 py-2 text-sm bg-white';
 const err = (e: any) => toast({ title: 'Something went wrong', description: e.message, variant: 'destructive' });
@@ -47,7 +48,7 @@ const TransportAdmin: React.FC = () => {
       </div>
 
       <Tabs defaultValue="routes">
-        <TabsList><TabsTrigger value="routes">Routes</TabsTrigger><TabsTrigger value="vehicles">Vehicles</TabsTrigger><TabsTrigger value="riders">Riders</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="routes">Routes</TabsTrigger><TabsTrigger value="vehicles">Vehicles</TabsTrigger><TabsTrigger value="riders">Riders</TabsTrigger><TabsTrigger value="live">Live</TabsTrigger></TabsList>
 
         <TabsContent value="routes" className="space-y-3">
           <Button onClick={() => setRDlg({ name: '', vehicleId: '', monthlyFee: 0, notes: '' })}><Plus size={14} className="mr-1" />Add route</Button>
@@ -104,6 +105,7 @@ const TransportAdmin: React.FC = () => {
                   <TableCell><Button size="sm" variant="outline" onClick={() => window.confirm('End transport for this student?') && end.mutate(a.id, { onSuccess: () => toast({ title: 'Transport ended' }), onError: err })}>End</Button></TableCell></TableRow>))}
             </TableBody></Table></CardContent></Card>
         </TabsContent>
+        <TabsContent value="live"><LiveFleet /></TabsContent>
       </Tabs>
 
       <Dialog open={!!vDlg} onOpenChange={(o) => !o && setVDlg(null)}><DialogContent>
@@ -132,12 +134,16 @@ const TransportAdmin: React.FC = () => {
 
       <Dialog open={!!sDlg} onOpenChange={(o) => !o && setSDlg(null)}><DialogContent>
         <DialogHeader><DialogTitle>{sDlg?.id ? 'Edit stop' : 'Add stop'}</DialogTitle></DialogHeader>
-        {sDlg && (<form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); try { await saveStop.mutateAsync({ id: sDlg.id, routeId: sDlg.routeId, name: sDlg.name, seq: Number(sDlg.seq), pickupTime: sDlg.pickupTime, dropTime: sDlg.dropTime || null }); done('Stop saved', () => setSDlg(null))(); } catch (e2) { err(e2); } }}>
+        {sDlg && (<form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); try { await saveStop.mutateAsync({ id: sDlg.id, routeId: sDlg.routeId, name: sDlg.name, seq: Number(sDlg.seq), pickupTime: sDlg.pickupTime, dropTime: sDlg.dropTime || null, lat: sDlg.lat === '' || sDlg.lat == null ? null : Number(sDlg.lat), lng: sDlg.lng === '' || sDlg.lng == null ? null : Number(sDlg.lng) }); done('Stop saved', () => setSDlg(null))(); } catch (e2) { err(e2); } }}>
           <div><Label>Stop name</Label><Input required value={sDlg.name} onChange={(e) => setSDlg({ ...sDlg, name: e.target.value })} /></div>
           <div className="grid grid-cols-3 gap-3">
             <div><Label>Order</Label><Input type="number" min={1} required value={sDlg.seq} onChange={(e) => setSDlg({ ...sDlg, seq: e.target.value })} /></div>
             <div><Label>Morning pickup</Label><Input type="time" required value={sDlg.pickupTime} onChange={(e) => setSDlg({ ...sDlg, pickupTime: e.target.value })} /></div>
             <div><Label>Afternoon drop</Label><Input type="time" value={sDlg.dropTime ?? ''} onChange={(e) => setSDlg({ ...sDlg, dropTime: e.target.value })} /></div></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label>Latitude (optional)</Label><Input type="number" step="any" min={-90} max={90} value={sDlg.lat ?? ''} onChange={(e) => setSDlg({ ...sDlg, lat: e.target.value })} /></div>
+            <div><Label>Longitude (optional)</Label><Input type="number" step="any" min={-180} max={180} value={sDlg.lng ?? ''} onChange={(e) => setSDlg({ ...sDlg, lng: e.target.value })} /></div></div>
+          <p className="text-xs text-slate-500">With coordinates set, riders' families get an alert when the bus is within 400 m of this stop.</p>
           <DialogFooter><Button type="button" variant="outline" onClick={() => setSDlg(null)}>Cancel</Button><Button type="submit" disabled={saveStop.isPending}>Save</Button></DialogFooter></form>)}
       </DialogContent></Dialog>
 

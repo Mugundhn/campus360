@@ -24,7 +24,7 @@ import {
   Server,
   LogOut,
   ChevronRight,
-  DollarSign, CalendarOff, FlaskConical, CalendarDays } from 'lucide-react';
+  DollarSign, CalendarOff, FlaskConical, CalendarDays , Coins, UtensilsCrossed , Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '../auth/AuthContext';
 
@@ -67,6 +67,26 @@ const AdminSidebar = () => {
       title: "Library",
       icon: <Library size={20} />,
       path: "/admin/library"
+    },
+    {
+      title: "Wallets",
+      icon: <Coins size={20} />,
+      path: "/admin/wallet"
+    },
+    {
+      title: "Canteen",
+      icon: <UtensilsCrossed size={20} />,
+      path: "/admin/canteen"
+    },
+    {
+      title: "Merchants",
+      icon: <Store size={20} />,
+      path: "/admin/merchants"
+    },
+    {
+      title: "Smart Card",
+      icon: <CreditCard size={20} />,
+      path: "/admin/cards"
     },
     {
       title: "Transport",

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Bus, Clock, Phone, Wallet } from 'lucide-react';
-import { useMyStudents, useRoutes, useStops, useTransportAssignments } from '@/services/queries';
+import { useBoardings, useMyStudents, useRoutes, useStops, useTransportAssignments, useVehicleLatest } from '@/services/queries';
+import BusMap from './BusMap';
 import { money } from '@/lib/format';
 import StatCard from '@/components/dashboard/AnimatedStatCard';
 import Panel, { Empty } from '@/components/dashboard/Panel';
@@ -14,6 +15,8 @@ const TransportFamily: React.FC = () => {
   const { data: assigns = [] } = useTransportAssignments();
   const { data: routes = [] } = useRoutes();
   const { data: stops = [] } = useStops();
+  const { data: fixes = [] } = useVehicleLatest();
+  const { data: boardings = [] } = useBoardings(40);
   const [kidId, setKidId] = useState<number | undefined>();
   useEffect(() => { if (!kidId && kids[0]) setKidId(kids[0].id); }, [kids, kidId]);
 
@@ -24,6 +27,7 @@ const TransportFamily: React.FC = () => {
   const mine = assigns.find((a) => a.studentId === kid.id && !a.toDate);
   const route = routes.find((r) => r.id === mine?.routeId);
   const rs = stops.filter((s) => s.routeId === mine?.routeId);
+  const todays = boardings.filter((b) => b.studentId === kid.id && new Date(b.tappedAt).toDateString() === new Date().toDateString()).slice(0, 4);
 
   return (
     <div className="space-y-6">
@@ -36,6 +40,11 @@ const TransportFamily: React.FC = () => {
                 <span className={`rounded-xl bg-gradient-to-br ${x.c} p-3 text-white shadow`}>{x.i}</span></div></div>))}
           <StatCard index={2} label="Monthly fee" value={Number(route.monthlyFee)} decimals={2} icon={<Wallet size={22} />} tone="amber" />
         </div>
+        <Panel title="Live bus" subtitle="Where the bus is now and today's boarding" index={0}>
+          <BusMap fix={fixes.find((f) => f.vehicleId === route.vehicleId)} />
+          <ul className="mt-3 space-y-1 text-sm">{todays.map((b) => <li key={b.id} className="flex justify-between"><span>{b.event === 'Boarded' ? 'Boarded the bus' : 'Got off the bus'}</span><span className="text-slate-500">{new Date(b.tappedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></li>)}
+            {!todays.length && <li className="text-slate-400">No boarding recorded today.</li>}</ul>
+        </Panel>
         <Panel title={route.name} subtitle={route.notes ?? undefined} index={0}
           action={route.vehicle ? <Badge variant="outline">{route.vehicle.regNo} · {route.vehicle.vehicleType}</Badge> : undefined}>
           {route.vehicle?.driverName && <p className="text-sm mb-4 flex items-center gap-2"><Phone size={14} />Driver <b>{route.vehicle.driverName}</b>{route.vehicle.driverPhone ? ` · ${route.vehicle.driverPhone}` : ''}</p>}

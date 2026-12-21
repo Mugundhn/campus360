@@ -21,6 +21,10 @@ import Payroll from './pages/admin/Payroll';
 import HostelManagement from './pages/admin/HostelManagement';
 import LibraryManagement from './pages/admin/LibraryManagement';
 import TransportManagement from './pages/admin/TransportManagement';
+import CardManagement from './pages/admin/CardManagement';
+import WalletManagement from './pages/admin/WalletManagement';
+import CanteenManagement from './pages/admin/CanteenManagement';
+import MerchantManagement from './pages/admin/MerchantManagement';
 import EventManagement from './pages/admin/EventManagement';
 import Analytics from './pages/admin/Analytics';
 import AuditLogs from './pages/admin/AuditLogs';
@@ -53,6 +57,9 @@ import StudentNotifications from './pages/student/StudentNotifications';
 import StudentQRCheckin from './pages/student/StudentQRCheckin';
 import StudentTimetable from './pages/student/StudentTimetable';
 import StudentTransport from './pages/student/StudentTransport';
+import StudentCard from './pages/student/StudentCard';
+import StudentWallet from './pages/student/StudentWallet';
+import StudentMerchants from './pages/student/StudentMerchants';
 
 // Parent Pages
 import ParentDashboard from './pages/parent/ParentDashboard';
@@ -64,6 +71,9 @@ import ParentNotifications from './pages/parent/ParentNotifications';
 import ParentResults from './pages/parent/ParentResults';
 import ParentTimetable from './pages/parent/ParentTimetable';
 import ParentTransport from './pages/parent/ParentTransport';
+import ParentCard from './pages/parent/ParentCard';
+import ParentWallet from './pages/parent/ParentWallet';
+import ParentMerchants from './pages/parent/ParentMerchants';
 
 // Other Pages
 import Students from './pages/Students';
@@ -189,6 +199,26 @@ const App = () => (
             <Route path="/admin/library" element={
               <ProtectedRoute requiredRoles={["Admin"]}>
                 <LibraryManagement />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/wallet" element={
+              <ProtectedRoute requiredRoles={["Admin"]}>
+                <WalletManagement />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/canteen" element={
+              <ProtectedRoute requiredRoles={["Admin"]}>
+                <CanteenManagement />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/merchants" element={
+              <ProtectedRoute requiredRoles={["Admin"]}>
+                <MerchantManagement />
+              </ProtectedRoute>
+            } />
+            <Route path="/admin/cards" element={
+              <ProtectedRoute requiredRoles={["Admin"]}>
+                <CardManagement />
               </ProtectedRoute>
             } />
             <Route path="/admin/transport" element={
@@ -320,6 +350,21 @@ const App = () => (
                 <StudentTimetable />
               </ProtectedRoute>
             } />
+            <Route path="/student/wallet" element={
+              <ProtectedRoute requiredRoles={["Student"]}>
+                <StudentWallet />
+              </ProtectedRoute>
+            } />
+            <Route path="/student/merchants" element={
+              <ProtectedRoute requiredRoles={["Student"]}>
+                <StudentMerchants />
+              </ProtectedRoute>
+            } />
+            <Route path="/student/card" element={
+              <ProtectedRoute requiredRoles={["Student"]}>
+                <StudentCard />
+              </ProtectedRoute>
+            } />
             <Route path="/student/transport" element={
               <ProtectedRoute requiredRoles={["Student"]}>
                 <StudentTransport />
@@ -365,6 +410,21 @@ const App = () => (
             <Route path="/parent/timetable" element={
               <ProtectedRoute requiredRoles={["Parent"]}>
                 <ParentTimetable />
+              </ProtectedRoute>
+            } />
+            <Route path="/parent/wallet" element={
+              <ProtectedRoute requiredRoles={["Parent"]}>
+                <ParentWallet />
+              </ProtectedRoute>
+            } />
+            <Route path="/parent/merchants" element={
+              <ProtectedRoute requiredRoles={["Parent"]}>
+                <ParentMerchants />
+              </ProtectedRoute>
+            } />
+            <Route path="/parent/card" element={
+              <ProtectedRoute requiredRoles={["Parent"]}>
+                <ParentCard />
               </ProtectedRoute>
             } />
             <Route path="/parent/transport" element={

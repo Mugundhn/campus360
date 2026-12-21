@@ -13,6 +13,7 @@ import { useAuth } from '@/components/auth/AuthContext';
 import { Book, loanFine, loanState, useBooks, useDeleteBook, useIssueBook, useLoans, useOverdueAlerts, useProfiles, useReturnBook, useSaveBook } from '@/services/queries';
 import { money } from '@/lib/format';
 import StatCard from '@/components/dashboard/AnimatedStatCard';
+import LibraryDesk from './LibraryDesk';
 
 const sel = 'w-full border rounded-md px-2 py-2 text-sm bg-white';
 const err = (e: any) => toast({ title: 'Something went wrong', description: e.message, variant: 'destructive' });
@@ -60,7 +61,7 @@ const LibraryAdmin: React.FC = () => {
       </div>
 
       <Tabs defaultValue="catalog">
-        <TabsList><TabsTrigger value="catalog">Catalog</TabsTrigger><TabsTrigger value="loans">Loans</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="catalog">Catalog</TabsTrigger><TabsTrigger value="loans">Loans</TabsTrigger><TabsTrigger value="desk">Card desk</TabsTrigger></TabsList>
 
         <TabsContent value="catalog" className="space-y-3">
           <div className="flex gap-3 flex-wrap">
@@ -104,6 +105,8 @@ const LibraryAdmin: React.FC = () => {
                 </TableRow>); })}
             </TableBody></Table></CardContent></Card>
         </TabsContent>
+
+        <TabsContent value="desk"><LibraryDesk /></TabsContent>
       </Tabs>
 
       <Dialog open={!!bookDlg} onOpenChange={(o) => !o && setBookDlg(null)}><DialogContent>
